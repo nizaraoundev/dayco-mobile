@@ -14,6 +14,7 @@ import '../widgets/map_style.dart';
 import '../../data/models/models.dart';
 import '../../data/services/client_annotations_service.dart';
 import '../../data/services/sync_service.dart';
+import '../../../../core/theme/dayco_colors.dart';
 
 class CommercialMapPage extends StatelessWidget {
   const CommercialMapPage({super.key});
@@ -51,17 +52,17 @@ class CommercialMapPage extends StatelessWidget {
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 250),
                 child: waiting
-                    ? const Icon(
+                    ? Icon(
                         Icons.cloud_upload_outlined,
-                        key: ValueKey('waiting'),
+                        key: const ValueKey('waiting'),
                         size: 20,
-                        color: ColorManager.warningColor,
+                        color: context.dayco.warning,
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.cloud_done_outlined,
-                        key: ValueKey('synced'),
+                        key: const ValueKey('synced'),
                         size: 20,
-                        color: ColorManager.successColor,
+                        color: context.dayco.success,
                       ),
               ),
             ),
@@ -98,7 +99,7 @@ class CommercialMapPage extends StatelessWidget {
                     width: 42,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: ColorManager.lightGrey2,
+                      color: context.dayco.border,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -115,10 +116,10 @@ class CommercialMapPage extends StatelessWidget {
                     Expanded(
                       child: Text(
                         _tr('pendingSync'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: ColorManager.textPrimary,
+                          color: context.dayco.textPrimary,
                         ),
                       ),
                     ),
@@ -135,9 +136,9 @@ class CommercialMapPage extends StatelessWidget {
                       ? 'Tout a été envoyé au serveur.'
                       : "${items.length} élément(s) enregistré(s) sur l'appareil, "
                             'dans leur ordre d\'envoi.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
-                    color: ColorManager.textSecondary,
+                    color: context.dayco.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -829,9 +830,9 @@ class CommercialMapPage extends StatelessWidget {
                               borderRadius: BorderRadius.circular(12),
                               child: Container(
                                 padding: const EdgeInsets.all(12),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.menu,
-                                  color: ColorManager.textPrimary,
+                                  color: context.dayco.textPrimary,
                                 ),
                               ),
                             ),
@@ -849,10 +850,10 @@ class CommercialMapPage extends StatelessWidget {
                                 ),
                                 child: Text(
                                   _tr('addClientTitle'),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w600,
-                                    color: ColorManager.textPrimary,
+                                    color: context.dayco.textPrimary,
                                   ),
                                 ),
                               ),
@@ -3596,7 +3597,7 @@ class _ExpandableClientCardState extends State<_ExpandableClientCard>
                             decoration: BoxDecoration(
                               color: widget.compact && _expanded
                                   ? ColorManager.primaryColor
-                                  : ColorManager.surfaceColor,
+                                  : context.dayco.surface,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Icon(
@@ -3627,7 +3628,7 @@ class _ExpandableClientCardState extends State<_ExpandableClientCard>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(height: 1, color: ColorManager.dividerColor),
+                    Container(height: 1, color: context.dayco.divider),
                     _ClientDetailsBody(
                       controller: controller,
                       client: client,
@@ -3655,7 +3656,7 @@ class _ExpandableClientCardState extends State<_ExpandableClientCard>
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: ColorManager.surfaceColor,
+          color: context.dayco.surface,
           borderRadius: BorderRadius.circular(12),
         ),
         child: const Icon(Icons.business, color: Colors.black38, size: 22),
@@ -3666,7 +3667,7 @@ class _ExpandableClientCardState extends State<_ExpandableClientCard>
       height: 44,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        color: ColorManager.surfaceColor,
+        color: context.dayco.surface,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -3941,19 +3942,19 @@ class _ClientsListSheetState extends State<_ClientsListSheet> {
         color: Colors.white,
         alignment: Alignment.center,
         padding: const EdgeInsets.all(24),
-        child: const Column(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            const Icon(
               Icons.touch_app_outlined,
               size: 40,
               color: ColorManager.shadowColor,
             ),
-            SizedBox(height: 12),
-            const Text(
+            const SizedBox(height: 12),
+            Text(
               'Sélectionnez un client pour voir ses détails',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: ColorManager.textSecondary),
+              style: TextStyle(fontSize: 13, color: context.dayco.textSecondary),
             ),
           ],
         ),
@@ -4431,7 +4432,7 @@ class _ClientDetailsBody extends StatelessWidget {
                   imageUrl,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
-                    color: ColorManager.surfaceColor,
+                    color: context.dayco.surface,
                     alignment: Alignment.center,
                     child: const Icon(
                       Icons.broken_image_outlined,
@@ -4514,7 +4515,7 @@ class _ClientDetailsBody extends StatelessWidget {
           if (hasValue(client['dateCreation']) ||
               hasValue(client['dateModification'])) ...[
             const SizedBox(height: 10),
-            Container(height: 1, color: ColorManager.dividerColor),
+            Container(height: 1, color: context.dayco.divider),
             const SizedBox(height: 8),
             if (hasValue(client['dateCreation']))
               _dateRow('Créé le', formatDate(client['dateCreation'])),
@@ -5401,23 +5402,23 @@ class _ClientFichePopupState extends State<_ClientFichePopup> {
         children: [
           Flexible(
             child: notes.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(28),
+                ? Padding(
+                    padding: const EdgeInsets.all(28),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.push_pin_outlined,
                           size: 36,
                           color: ColorManager.shadowColor,
                         ),
-                        SizedBox(height: 10),
-                        const Text(
+                        const SizedBox(height: 10),
+                        Text(
                           'Aucune note pour ce client',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
-                            color: ColorManager.textSecondary,
+                            color: context.dayco.textSecondary,
                           ),
                         ),
                       ],
@@ -5506,9 +5507,9 @@ class _ClientFichePopupState extends State<_ClientFichePopup> {
                       const SizedBox(height: 5),
                       Text(
                         widget.formatDate(note.updatedAt.toIso8601String()),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10.5,
-                          color: ColorManager.textSecondary,
+                          color: context.dayco.textSecondary,
                         ),
                       ),
                     ],
@@ -5722,10 +5723,10 @@ class _ClientFichePopupState extends State<_ClientFichePopup> {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
-            color: ColorManager.textSecondary,
+            color: context.dayco.textSecondary,
           ),
         ),
         const SizedBox(height: 6),

@@ -39,7 +39,7 @@ class MyApp extends StatelessWidget {
     return SafeArea(
       top: false,
       child: GetMaterialApp(
-        theme: ColorManager.lightTheme,
+        theme: Colheme,
         darkTheme: ColorManager.darkTheme,
         // Unchanged behaviour: with a dark theme supplied and no mode set,
         // GetMaterialApp already followed the system. The difference is that

@@ -9,6 +9,7 @@ import '../controllers/commercial_order_draft_controller.dart';
 import '../controllers/commercial_orders_controller.dart';
 import '../widgets/stock_palette.dart';
 import '../../../../core/shared/widget/app_bar/dayco_app_bar.dart';
+import '../../../../core/theme/dayco_colors.dart';
 
 /// Writes a new order and posts it to `/api/v1/commandes`.
 ///
@@ -61,8 +62,8 @@ class _NewOrderPageState extends State<NewOrderPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ColorManager.backgroundColor,
-      appBar: DaycoAppBar(
+      backgroundColor: context.dayco.pageBackground,
+      appBar: const DaycoAppBar(
         titleText: 'Nouvelle commande',
       ),
       body: ListView(
@@ -87,20 +88,20 @@ class _NewOrderPageState extends State<NewOrderPage> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: ColorManager.cardColor,
+        color: context.dayco.card,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ColorManager.lightGrey2),
+        border: Border.all(color: context.dayco.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.6,
-              color: ColorManager.textTertiary,
+              color: context.dayco.textTertiary,
             ),
           ),
           const SizedBox(height: 10),
@@ -115,21 +116,21 @@ class _NewOrderPageState extends State<NewOrderPage> {
   Widget _buildClientPicker() {
     return Obx(() {
       if (controller.isLoadingClients.value) {
-        return const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
-              SizedBox(
+              const SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: const CircularProgressIndicator(strokeWidth: 2),
               ),
-              SizedBox(width: 10),
+              const SizedBox(width: 10),
               Text(
                 'Chargement de vos clients…',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: ColorManager.textSecondary,
+                  color: context.dayco.textSecondary,
                 ),
               ),
             ],
@@ -144,9 +145,9 @@ class _NewOrderPageState extends State<NewOrderPage> {
           children: [
             Text(
               error,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
-                color: ColorManager.errorColor,
+                color: context.dayco.danger,
               ),
             ),
             const SizedBox(height: 8),
@@ -170,9 +171,9 @@ class _NewOrderPageState extends State<NewOrderPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               decoration: BoxDecoration(
-                color: ColorManager.greybg,
+                color: context.dayco.surface,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: ColorManager.lightGrey2),
+                border: Border.all(color: context.dayco.border),
               ),
               child: Row(
                 children: [
@@ -182,7 +183,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
                         : Icons.person,
                     size: 18,
                     color: selected == null
-                        ? ColorManager.textTertiary
+                        ? context.dayco.textTertiary
                         : ColorManager.primaryColor,
                   ),
                   const SizedBox(width: 10),
@@ -199,15 +200,15 @@ class _NewOrderPageState extends State<NewOrderPage> {
                             ? FontWeight.w500
                             : FontWeight.w700,
                         color: selected == null
-                            ? ColorManager.textSecondary
-                            : ColorManager.textPrimary,
+                            ? context.dayco.textSecondary
+                            : context.dayco.textPrimary,
                       ),
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.keyboard_arrow_down,
                     size: 20,
-                    color: ColorManager.textTertiary,
+                    color: context.dayco.textTertiary,
                   ),
                 ],
               ),
@@ -215,9 +216,9 @@ class _NewOrderPageState extends State<NewOrderPage> {
           ),
           if (controller.clients.isEmpty) ...[
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Aucun client rattaché à votre compte.',
-              style: TextStyle(fontSize: 12, color: ColorManager.textSecondary),
+              style: TextStyle(fontSize: 12, color: context.dayco.textSecondary),
             ),
           ],
         ],
@@ -231,7 +232,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: ColorManager.cardColor,
+      backgroundColor: context.dayco.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -275,10 +276,10 @@ class _NewOrderPageState extends State<NewOrderPage> {
                           }).toList();
 
                     if (matches.isEmpty) {
-                      return const Center(
+                      return Center(
                         child: Text(
                           'Aucun client ne correspond.',
-                          style: TextStyle(color: ColorManager.textSecondary),
+                          style: TextStyle(color: context.dayco.textSecondary),
                         ),
                       );
                     }
@@ -356,9 +357,9 @@ class _NewOrderPageState extends State<NewOrderPage> {
               padding: const EdgeInsets.only(top: 10),
               child: Text(
                 error,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: ColorManager.errorColor,
+                  color: context.dayco.danger,
                 ),
               ),
             );
@@ -384,13 +385,13 @@ class _NewOrderPageState extends State<NewOrderPage> {
         const SizedBox(height: 4),
         Obx(() {
           if (controller.lines.isEmpty) {
-            return const Padding(
-              padding: EdgeInsets.only(top: 8),
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
               child: Text(
                 'Aucun produit sur cette commande.',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: ColorManager.textSecondary,
+                  color: context.dayco.textSecondary,
                 ),
               ),
             );
@@ -501,13 +502,13 @@ class _NewOrderPageState extends State<NewOrderPage> {
           if (!controller.deliveryMode.value.needsAddress) {
             // The backend only accepts an address with a delivery, so there is
             // nothing to ask for here when the client collects.
-            return const Padding(
-              padding: EdgeInsets.only(top: 10),
+            return Padding(
+              padding: const EdgeInsets.only(top: 10),
               child: Text(
                 'Le client retire la commande au comptoir STDP DAYCO.',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: ColorManager.textSecondary,
+                  color: context.dayco.textSecondary,
                 ),
               ),
             );
@@ -561,16 +562,16 @@ class _NewOrderPageState extends State<NewOrderPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               decoration: BoxDecoration(
-                color: ColorManager.greybg,
+                color: context.dayco.surface,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: ColorManager.lightGrey2),
+                border: Border.all(color: context.dayco.border),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.event_outlined,
                     size: 18,
-                    color: ColorManager.textTertiary,
+                    color: context.dayco.textTertiary,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -586,8 +587,8 @@ class _NewOrderPageState extends State<NewOrderPage> {
                             ? FontWeight.w500
                             : FontWeight.w700,
                         color: date == null
-                            ? ColorManager.textSecondary
-                            : ColorManager.textPrimary,
+                            ? context.dayco.textSecondary
+                            : context.dayco.textPrimary,
                       ),
                     ),
                   ),
@@ -672,9 +673,9 @@ class _NewOrderPageState extends State<NewOrderPage> {
       return Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: ColorManager.cardColor,
+          color: context.dayco.card,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: ColorManager.lightGrey2),
+          border: Border.all(color: context.dayco.border),
         ),
         child: Column(
           children: [
@@ -720,9 +721,9 @@ class _NewOrderPageState extends State<NewOrderPage> {
                 Text(
                   error,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
-                    color: ColorManager.errorColor,
+                    color: context.dayco.danger,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -749,7 +750,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: ColorManager.primaryColor,
                     foregroundColor: ColorManager.white,
-                    disabledBackgroundColor: ColorManager.lightGrey2,
+                    disabledBackgroundColor: context.dayco.border,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
@@ -797,9 +798,9 @@ class _NewOrderPageState extends State<NewOrderPage> {
               const SizedBox(height: 10),
               Text(
                 controller.deliveryMode.value.commentLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: ColorManager.textSecondary,
+                  color: context.dayco.textSecondary,
                 ),
               ),
             ],
@@ -858,9 +859,9 @@ class _SearchResultTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: ColorManager.greybg,
+        color: context.dayco.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: ColorManager.lightGrey2),
+        border: Border.all(color: context.dayco.border),
       ),
       child: Row(
         children: [
@@ -874,10 +875,10 @@ class _SearchResultTile extends StatelessWidget {
                       : stock.designationProduit,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: ColorManager.textPrimary,
+                    color: context.dayco.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -885,9 +886,9 @@ class _SearchResultTile extends StatelessWidget {
                   children: [
                     Text(
                       stock.referenceProduit,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
-                        color: ColorManager.textSecondary,
+                        color: context.dayco.textSecondary,
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -914,10 +915,10 @@ class _SearchResultTile extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   '${_formatAmount(stock.prixHt)} HT',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: ColorManager.textPrimary,
+                    color: context.dayco.textPrimary,
                   ),
                 ),
               ],
@@ -965,17 +966,17 @@ class _DraftLineTile extends StatelessWidget {
                       : line.designationProduit,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: ColorManager.textPrimary,
+                    color: context.dayco.textPrimary,
                   ),
                 ),
               ),
               IconButton(
                 onPressed: onRemove,
                 icon: const Icon(Icons.delete_outline, size: 18),
-                color: ColorManager.errorColor,
+                color: context.dayco.danger,
                 visualDensity: VisualDensity.compact,
                 tooltip: 'Retirer',
               ),
@@ -983,9 +984,9 @@ class _DraftLineTile extends StatelessWidget {
           ),
           Text(
             line.referenceProduit,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
-              color: ColorManager.textSecondary,
+              color: context.dayco.textSecondary,
             ),
           ),
           const SizedBox(height: 8),
@@ -999,10 +1000,10 @@ class _DraftLineTile extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
                   '${line.quantite}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: ColorManager.textPrimary,
+                    color: context.dayco.textPrimary,
                   ),
                 ),
               ),
@@ -1024,10 +1025,10 @@ class _DraftLineTile extends StatelessWidget {
               ),
               Text(
                 _formatAmount(line.totalHt),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: ColorManager.textPrimary,
+                  color: context.dayco.textPrimary,
                 ),
               ),
             ],
@@ -1054,7 +1055,7 @@ class _StepperButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           padding: EdgeInsets.zero,
           shape: const CircleBorder(),
-          side: const BorderSide(color: ColorManager.lightGrey2),
+          side: BorderSide(color: context.dayco.border),
           foregroundColor: ColorManager.primaryColor,
         ),
         child: Icon(icon, size: 16),
@@ -1085,12 +1086,12 @@ class _ModeButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected
               ? ColorManager.primaryColor.withValues(alpha: 0.12)
-              : ColorManager.greybg,
+              : context.dayco.surface,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected
                 ? ColorManager.primaryColor
-                : ColorManager.lightGrey2,
+                : context.dayco.border,
           ),
         ),
         child: Text(
@@ -1100,7 +1101,7 @@ class _ModeButton extends StatelessWidget {
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
             color: isSelected
                 ? ColorManager.primaryColor
-                : ColorManager.textSecondary,
+                : context.dayco.textSecondary,
           ),
         ),
       ),
@@ -1132,8 +1133,8 @@ class _TotalRow extends StatelessWidget {
                 fontSize: emphasize ? 13.5 : 12.5,
                 fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
                 color: emphasize
-                    ? ColorManager.textPrimary
-                    : ColorManager.textSecondary,
+                    ? context.dayco.textPrimary
+                    : context.dayco.textSecondary,
               ),
             ),
           ),
@@ -1142,7 +1143,7 @@ class _TotalRow extends StatelessWidget {
             style: TextStyle(
               fontSize: emphasize ? 16 : 13,
               fontWeight: emphasize ? FontWeight.w800 : FontWeight.w600,
-              color: ColorManager.textPrimary,
+              color: context.dayco.textPrimary,
             ),
           ),
         ],

@@ -7,6 +7,7 @@ import '../controllers/commercial_orders_controller.dart';
 import '../widgets/order_palette.dart';
 import 'new_order_page.dart';
 import '../../../../core/shared/widget/app_bar/dayco_app_bar.dart';
+import '../../../../core/theme/dayco_colors.dart';
 
 /// Orders, read from `/api/v1/commandes` on the live backend.
 ///
@@ -34,7 +35,7 @@ class _OrdersPageState extends State<OrdersPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ColorManager.backgroundColor,
+      backgroundColor: context.dayco.pageBackground,
       appBar: DaycoAppBar(
         titleText: 'Commandes',
         actions: [
@@ -67,7 +68,7 @@ class _OrdersPageState extends State<OrdersPage> {
               padding: const EdgeInsets.only(bottom: 10),
               child: FloatingActionButton.small(
                 onPressed: controller.scrollToTop,
-                backgroundColor: ColorManager.cardColor,
+                backgroundColor: context.dayco.card,
                 foregroundColor: ColorManager.primaryColor,
                 tooltip: 'Revenir en haut',
                 heroTag: 'orders-scroll-top',
@@ -102,13 +103,13 @@ class _OrdersPageState extends State<OrdersPage> {
   Widget _buildFilters() {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      decoration: const BoxDecoration(
-        color: ColorManager.cardColor,
+      decoration: BoxDecoration(
+        color: context.dayco.card,
         boxShadow: [
-          BoxShadow(
+          const BoxShadow(
             color: ColorManager.lightShadowColor,
             blurRadius: 8,
-            offset: Offset(0, 2),
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -150,14 +151,14 @@ class _OrdersPageState extends State<OrdersPage> {
                 Expanded(
                   child: Text(
                     label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: ColorManager.textSecondary,
+                      color: context.dayco.textSecondary,
                     ),
                   ),
                 ),
                 if (controller.isPersonalScope.value)
-                  const Tooltip(
+                  Tooltip(
                     message:
                         'Votre compte ne peut lister que ses propres '
                         'commandes.',
@@ -166,15 +167,15 @@ class _OrdersPageState extends State<OrdersPage> {
                         Icon(
                           Icons.person_outline,
                           size: 13,
-                          color: ColorManager.textTertiary,
+                          color: context.dayco.textTertiary,
                         ),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Text(
                           'Mes commandes',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
-                            color: ColorManager.textTertiary,
+                            color: context.dayco.textTertiary,
                           ),
                         ),
                       ],
@@ -204,15 +205,15 @@ class _OrdersPageState extends State<OrdersPage> {
       label: Text(label),
       selected: isSelected,
       onSelected: (_) => controller.setStatusFilter(status),
-      backgroundColor: ColorManager.greybg,
+      backgroundColor: context.dayco.surface,
       selectedColor: color.withValues(alpha: 0.14),
       shape: StadiumBorder(
-        side: BorderSide(color: isSelected ? color : ColorManager.lightGrey2),
+        side: BorderSide(color: isSelected ? color : context.dayco.border),
       ),
       labelStyle: TextStyle(
         fontSize: 12.5,
         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-        color: isSelected ? color : ColorManager.textSecondary,
+        color: isSelected ? color : context.dayco.textSecondary,
       ),
       visualDensity: VisualDensity.compact,
     );
@@ -297,35 +298,35 @@ class _OrdersPageState extends State<OrdersPage> {
                 size: 44,
                 color: isAuthError
                     ? OrderPalette.enAttente
-                    : ColorManager.errorColor,
+                    : context.dayco.danger,
               ),
               const SizedBox(height: 12),
               Text(
                 isAuthError ? 'Session expirée' : 'Commandes indisponibles',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
-                  color: ColorManager.textPrimary,
+                  color: context.dayco.textPrimary,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: ColorManager.textSecondary,
+                  color: context.dayco.textSecondary,
                 ),
               ),
               if (isAuthError) ...[
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   "Reconnectez-vous à l'application pour continuer.",
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: ColorManager.textPrimary,
+                    color: context.dayco.textPrimary,
                   ),
                 ),
               ],
@@ -359,10 +360,10 @@ class _OrdersPageState extends State<OrdersPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.receipt_long_outlined,
               size: 42,
-              color: ColorManager.textTertiary,
+              color: context.dayco.textTertiary,
             ),
             const SizedBox(height: 10),
             Text(
@@ -371,7 +372,7 @@ class _OrdersPageState extends State<OrdersPage> {
                   : 'Aucune commande '
                         '« ${OrderPalette.labelFor(status).toLowerCase()} ».',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: ColorManager.textSecondary),
+              style: TextStyle(color: context.dayco.textSecondary),
             ),
             if (status != null) ...[
               const SizedBox(height: 14),
@@ -394,7 +395,7 @@ class _OrdersPageState extends State<OrdersPage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: ColorManager.cardColor,
+      backgroundColor: context.dayco.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -417,10 +418,10 @@ class _OrdersPageState extends State<OrdersPage> {
                           children: [
                             Text(
                               order.numeroCommande,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
-                                color: ColorManager.textPrimary,
+                                color: context.dayco.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -428,9 +429,9 @@ class _OrdersPageState extends State<OrdersPage> {
                               order.clientRaisonSociale,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
-                                color: ColorManager.textSecondary,
+                                color: context.dayco.textSecondary,
                               ),
                             ),
                           ],
@@ -468,19 +469,19 @@ class _OrdersPageState extends State<OrdersPage> {
                       const SizedBox(height: 18),
                       Text(
                         'Lignes (${order.lignes.length})',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13.5,
-                          color: ColorManager.textPrimary,
+                          color: context.dayco.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 8),
                       if (order.lignes.isEmpty)
-                        const Text(
+                        Text(
                           'Aucune ligne sur cette commande.',
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: ColorManager.textSecondary,
+                            color: context.dayco.textSecondary,
                           ),
                         )
                       else
@@ -527,8 +528,8 @@ class _OrdersPageState extends State<OrdersPage> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: ColorManager.lightGrey2)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.dayco.border)),
       ),
       child: SafeArea(
         top: false,
@@ -575,8 +576,8 @@ class _OrdersPageState extends State<OrdersPage> {
                         label: const Text('Statut'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: ColorManager.primaryVariant,
-                          side: const BorderSide(
-                            color: ColorManager.lightGrey2,
+                          side: BorderSide(
+                            color: context.dayco.border,
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
@@ -595,7 +596,7 @@ class _OrdersPageState extends State<OrdersPage> {
                     icon: const Icon(Icons.block, size: 18),
                     label: const Text('Annuler la commande'),
                     style: TextButton.styleFrom(
-                      foregroundColor: ColorManager.errorColor,
+                      foregroundColor: context.dayco.danger,
                     ),
                   ),
                 ),
@@ -636,7 +637,7 @@ class _OrdersPageState extends State<OrdersPage> {
   ) async {
     final target = await showModalBottomSheet<CommercialOrderStatus>(
       context: context,
-      backgroundColor: ColorManager.cardColor,
+      backgroundColor: context.dayco.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -645,8 +646,8 @@ class _OrdersPageState extends State<OrdersPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(18, 18, 18, 6),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -654,7 +655,7 @@ class _OrdersPageState extends State<OrdersPage> {
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 15,
-                      color: ColorManager.textPrimary,
+                      color: context.dayco.textPrimary,
                     ),
                   ),
                 ),
@@ -752,7 +753,7 @@ class _OrdersPageState extends State<OrdersPage> {
                       )
                     : null,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: ColorManager.errorColor,
+                  backgroundColor: context.dayco.danger,
                   foregroundColor: ColorManager.white,
                 ),
                 child: const Text('Annuler la commande'),
@@ -820,7 +821,7 @@ class _OrdersPageState extends State<OrdersPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error ?? 'L\'action a échoué.'),
-          backgroundColor: ColorManager.errorColor,
+          backgroundColor: context.dayco.danger,
         ),
       );
       return;
@@ -837,7 +838,7 @@ class _OrdersPageState extends State<OrdersPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(successMessage),
-        backgroundColor: ColorManager.successColor,
+        backgroundColor: context.dayco.success,
       ),
     );
   }
@@ -872,10 +873,10 @@ class _OrderCard extends StatelessWidget {
                       children: [
                         Text(
                           order.numeroCommande,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 15,
-                            color: ColorManager.textPrimary,
+                            color: context.dayco.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -883,9 +884,9 @@ class _OrderCard extends StatelessWidget {
                           order.clientRaisonSociale,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: ColorManager.textSecondary,
+                            color: context.dayco.textSecondary,
                           ),
                         ),
                       ],
@@ -898,18 +899,18 @@ class _OrderCard extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.schedule,
                     size: 13,
-                    color: ColorManager.textTertiary,
+                    color: context.dayco.textTertiary,
                   ),
                   const SizedBox(width: 5),
                   Expanded(
                     child: Text(
                       _formatMoment(order.dateCreation, withTime: false),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
-                        color: ColorManager.textTertiary,
+                        color: context.dayco.textTertiary,
                       ),
                     ),
                   ),
@@ -917,9 +918,9 @@ class _OrderCard extends StatelessWidget {
                     '${order.lignes.length} ligne'
                     '${order.lignes.length > 1 ? 's' : ''}'
                     ' · ${order.totalQuantite} u.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: ColorManager.textTertiary,
+                      color: context.dayco.textTertiary,
                     ),
                   ),
                 ],
@@ -927,22 +928,22 @@ class _OrderCard extends StatelessWidget {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  const Text(
+                  Text(
                     'TTC',
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.3,
-                      color: ColorManager.textTertiary,
+                      color: context.dayco.textTertiary,
                     ),
                   ),
                   const Spacer(),
                   Text(
                     _formatAmount(order.montantTtc),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 15,
-                      color: ColorManager.textPrimary,
+                      color: context.dayco.textPrimary,
                     ),
                   ),
                 ],
@@ -1002,9 +1003,9 @@ class _OrderLineTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: ColorManager.greybg,
+        color: context.dayco.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: ColorManager.lightGrey2),
+        border: Border.all(color: context.dayco.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1018,20 +1019,20 @@ class _OrderLineTile extends StatelessWidget {
                       : line.designationProduit,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
-                    color: ColorManager.textPrimary,
+                    color: context.dayco.textPrimary,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 '×${line.quantite}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
-                  color: ColorManager.textPrimary,
+                  color: context.dayco.textPrimary,
                 ),
               ),
             ],
@@ -1046,19 +1047,19 @@ class _OrderLineTile extends StatelessWidget {
                   '${line.remise > 0 ? ' · remise ${_formatNumber(line.remise)} %' : ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
-                    color: ColorManager.textSecondary,
+                    color: context.dayco.textSecondary,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 _formatAmount(line.totalHt),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 12.5,
-                  color: ColorManager.textPrimary,
+                  color: context.dayco.textPrimary,
                 ),
               ),
             ],
@@ -1089,9 +1090,9 @@ class _DetailRow extends StatelessWidget {
         children: [
           Text(
             '$label : ',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
-              color: ColorManager.textSecondary,
+              color: context.dayco.textSecondary,
             ),
           ),
           Expanded(
@@ -1101,7 +1102,7 @@ class _DetailRow extends StatelessWidget {
               style: TextStyle(
                 fontSize: emphasize ? 15 : 12.5,
                 fontWeight: emphasize ? FontWeight.w800 : FontWeight.w600,
-                color: ColorManager.textPrimary,
+                color: context.dayco.textPrimary,
               ),
             ),
           ),
@@ -1156,10 +1157,10 @@ class _SkeletonCardState extends State<_SkeletonCard>
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
-      color: ColorManager.cardColor,
+      color: context.dayco.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: ColorManager.lightGrey2),
+        side: BorderSide(color: context.dayco.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),

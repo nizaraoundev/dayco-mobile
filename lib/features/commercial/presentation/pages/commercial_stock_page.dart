@@ -6,6 +6,7 @@ import '../../data/models/commercial_stock_models.dart';
 import '../controllers/commercial_stock_controller.dart';
 import '../widgets/stock_palette.dart';
 import '../../../../core/shared/widget/app_bar/dayco_app_bar.dart';
+import '../../../../core/theme/dayco_colors.dart';
 
 class CommercialStockPage extends StatefulWidget {
   const CommercialStockPage({super.key});
@@ -74,8 +75,8 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ColorManager.backgroundColor,
-      appBar: DaycoAppBar(
+      backgroundColor: context.dayco.pageBackground,
+      appBar: const DaycoAppBar(
         titleText: 'Stock Commercial',
       ),
       body: Column(
@@ -132,13 +133,13 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
   Widget _buildFilters() {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      decoration: const BoxDecoration(
-        color: ColorManager.cardColor,
+      decoration: BoxDecoration(
+        color: context.dayco.card,
         boxShadow: [
-          BoxShadow(
+          const BoxShadow(
             color: ColorManager.lightShadowColor,
             blurRadius: 8,
-            offset: Offset(0, 2),
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -243,9 +244,9 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
                     label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: ColorManager.textSecondary,
+                      color: context.dayco.textSecondary,
                     ),
                   ),
                 ),
@@ -278,7 +279,7 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
       final Color color;
       if (refreshing) {
         text = 'Mise à jour en arrière-plan…';
-        color = ColorManager.textSecondary;
+        color = context.dayco.textSecondary;
       } else if (failedQuietly) {
         text =
             'Hors ligne · données de ${_relativeTime(loadedAt)}, '
@@ -286,7 +287,7 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
         color = StockPalette.low;
       } else {
         text = 'Mis à jour ${_relativeTime(loadedAt)}';
-        color = ColorManager.textSecondary;
+        color = context.dayco.textSecondary;
       }
 
       return Padding(
@@ -363,15 +364,15 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
       label: Text(label),
       selected: isSelected,
       onSelected: (_) => controller.setLevelFilter(level),
-      backgroundColor: ColorManager.greybg,
+      backgroundColor: context.dayco.surface,
       selectedColor: color.withValues(alpha: 0.14),
       shape: StadiumBorder(
-        side: BorderSide(color: isSelected ? color : ColorManager.lightGrey2),
+        side: BorderSide(color: isSelected ? color : context.dayco.border),
       ),
       labelStyle: TextStyle(
         fontSize: 12.5,
         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-        color: isSelected ? color : ColorManager.textSecondary,
+        color: isSelected ? color : context.dayco.textSecondary,
       ),
       visualDensity: VisualDensity.compact,
     );
@@ -383,7 +384,7 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
       final isActive = brand != null;
       final color = isActive
           ? ColorManager.primaryColor
-          : ColorManager.textSecondary;
+          : context.dayco.textSecondary;
 
       return ActionChip(
         onPressed: _showBrandPicker,
@@ -391,12 +392,12 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
         label: Text(isActive ? brand : 'Marque'),
         backgroundColor: isActive
             ? ColorManager.primaryColor.withValues(alpha: 0.12)
-            : ColorManager.greybg,
+            : context.dayco.surface,
         shape: StadiumBorder(
           side: BorderSide(
             color: isActive
                 ? ColorManager.primaryColor
-                : ColorManager.lightGrey2,
+                : context.dayco.border,
           ),
         ),
         labelStyle: TextStyle(
@@ -415,7 +416,7 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
       final isActive = warehouse.isNotEmpty;
       final color = isActive
           ? ColorManager.primaryColor
-          : ColorManager.textSecondary;
+          : context.dayco.textSecondary;
 
       return ActionChip(
         onPressed: _showWarehousePicker,
@@ -423,12 +424,12 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
         label: Text(isActive ? warehouse : 'Entrepôt'),
         backgroundColor: isActive
             ? ColorManager.primaryColor.withValues(alpha: 0.12)
-            : ColorManager.greybg,
+            : context.dayco.surface,
         shape: StadiumBorder(
           side: BorderSide(
             color: isActive
                 ? ColorManager.primaryColor
-                : ColorManager.lightGrey2,
+                : context.dayco.border,
           ),
         ),
         labelStyle: TextStyle(
@@ -541,9 +542,9 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
               'Recherche des produits '
               '« ${StockPalette.labelFor(level).toLowerCase()} »…',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: ColorManager.textSecondary,
+                color: context.dayco.textSecondary,
               ),
             ),
           ],
@@ -600,37 +601,37 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
               Icon(
                 isAuthError ? Icons.lock_outline : Icons.cloud_off_outlined,
                 size: 44,
-                color: isAuthError ? StockPalette.low : ColorManager.errorColor,
+                color: isAuthError ? StockPalette.low : context.dayco.danger,
               ),
               const SizedBox(height: 12),
               Text(
                 isAuthError ? 'Session expirée' : 'Stock indisponible',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
-                  color: ColorManager.textPrimary,
+                  color: context.dayco.textPrimary,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: ColorManager.textSecondary,
+                  color: context.dayco.textSecondary,
                 ),
               ),
               // There is only one session to renew, and it is not renewed from
               // here: the commercial signs in once, in the app itself.
               if (isAuthError) ...[
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   "Reconnectez-vous à l'application pour continuer.",
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: ColorManager.textPrimary,
+                    color: context.dayco.textPrimary,
                   ),
                 ),
               ],
@@ -684,9 +685,9 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
                 'Recherche des produits '
                 '« ${StockPalette.labelFor(level).toLowerCase()} »…',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: ColorManager.textPrimary,
+                  color: context.dayco.textPrimary,
                 ),
               ),
               const SizedBox(height: 6),
@@ -694,9 +695,9 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
                 total > 0
                     ? '$scanned produits analysés sur $total'
                     : '$scanned produits analysés',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: ColorManager.textSecondary,
+                  color: context.dayco.textSecondary,
                 ),
               ),
             ],
@@ -712,10 +713,10 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.filter_alt_off_outlined,
                 size: 42,
-                color: ColorManager.textTertiary,
+                color: context.dayco.textTertiary,
               ),
               const SizedBox(height: 10),
               Text(
@@ -728,7 +729,7 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
                           '« ${StockPalette.labelFor(level).toLowerCase()} » '
                           'dans le stock.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: ColorManager.textSecondary),
+                style: TextStyle(color: context.dayco.textSecondary),
               ),
               const SizedBox(height: 14),
               if (controller.hasMore.value)
@@ -755,10 +756,10 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.inventory_2_outlined,
               size: 42,
-              color: ColorManager.textTertiary,
+              color: context.dayco.textTertiary,
             ),
             const SizedBox(height: 10),
             Text(
@@ -766,7 +767,7 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
                   ? 'Aucun produit dans le stock.'
                   : 'Aucun résultat pour « $query ».',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: ColorManager.textSecondary),
+              style: TextStyle(color: context.dayco.textSecondary),
             ),
             if (query.isNotEmpty) ...[
               const SizedBox(height: 14),
@@ -792,7 +793,7 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: ColorManager.cardColor,
+      backgroundColor: context.dayco.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -818,11 +819,11 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'La recherche ne portera que sur la marque choisie.',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: ColorManager.textSecondary,
+                      color: context.dayco.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -840,9 +841,9 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
                           controller.isBuildingMarqueIndex.value
                               ? 'Inventaire des marques du catalogue en cours…'
                               : 'Aucune marque disponible pour le moment.',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: ColorManager.textSecondary,
+                            color: context.dayco.textSecondary,
                           ),
                         ),
                       );
@@ -876,9 +877,9 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
                   // yet". The sweep runs in the background; this only reports
                   // it.
                   Obx(() {
-                    const style = TextStyle(
+                    final style = TextStyle(
                       fontSize: 11.5,
-                      color: ColorManager.textSecondary,
+                      color: context.dayco.textSecondary,
                     );
 
                     if (controller.isBuildingMarqueIndex.value) {
@@ -905,7 +906,7 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
                     }
 
                     if (controller.isMarqueIndexComplete.value) {
-                      return const Text(
+                      return Text(
                         'Toutes les marques du catalogue sont listées.',
                         style: style,
                       );
@@ -913,7 +914,7 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
 
                     return Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Liste partielle: le catalogue n\'a pas pu être '
                             'lu en entier.',
@@ -950,7 +951,7 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: ColorManager.cardColor,
+      backgroundColor: context.dayco.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1006,7 +1007,7 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
                           (warehouse) => ActionChip(
                             label: Text(warehouse),
                             onPressed: () => apply(warehouse),
-                            backgroundColor: ColorManager.greybg,
+                            backgroundColor: context.dayco.surface,
                             visualDensity: VisualDensity.compact,
                           ),
                         )
@@ -1046,9 +1047,9 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
       SafeArea(
         child: Container(
           height: Get.height * 0.70,
-          decoration: const BoxDecoration(
-            color: ColorManager.cardColor,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          decoration: BoxDecoration(
+            color: context.dayco.card,
+            borderRadius: const BorderRadius.vertical(top: const Radius.circular(20)),
           ),
           child: Column(
             children: [
@@ -1057,7 +1058,7 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: ColorManager.lightGrey2,
+                  color: context.dayco.border,
                   borderRadius: BorderRadius.circular(6),
                 ),
               ),
@@ -1096,8 +1097,8 @@ class _CommercialStockPageState extends State<CommercialStockPage> {
                         child: Text(
                           controller.reservationError.value!,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: ColorManager.errorColor,
+                          style: TextStyle(
+                            color: context.dayco.danger,
                           ),
                         ),
                       ),
@@ -1155,11 +1156,11 @@ class _StockCard extends StatelessWidget {
       // A reference nobody can sell today is tinted, so a run of them reads as
       // a block while scrolling instead of as rows to be examined one by one.
       color: level == StockLevel.out
-          ? ColorManager.errorColor.withValues(alpha: 0.035)
-          : ColorManager.cardColor,
+          ? context.dayco.danger.withValues(alpha: 0.035)
+          : context.dayco.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: ColorManager.lightGrey2),
+        side: BorderSide(color: context.dayco.border),
       ),
       child: InkWell(
         // The row's one action, on the whole row. The chip further down says
@@ -1185,11 +1186,11 @@ class _StockCard extends StatelessWidget {
                           : stock.designationProduit,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 13.5,
                         height: 1.3,
-                        color: ColorManager.textPrimary,
+                        color: context.dayco.textPrimary,
                       ),
                     ),
                   ),
@@ -1205,14 +1206,14 @@ class _StockCard extends StatelessWidget {
                       '${stock.referenceProduit} · ${stock.fabricant}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
-                        color: ColorManager.textSecondary,
+                        color: context.dayco.textSecondary,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _buildPrice(),
+                  _buildPrice(context),
                 ],
               ),
               _buildArrivageNote(),
@@ -1230,9 +1231,9 @@ class _StockCard extends StatelessWidget {
                           _buildStockCaption(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10.5,
-                            color: ColorManager.textTertiary,
+                            color: context.dayco.textTertiary,
                           ),
                         ),
                       ],
@@ -1358,7 +1359,7 @@ class _StockCard extends StatelessWidget {
 
   /// The amount carries the weight and the unit stays quiet, so a price is
   /// never read as one of the quantities around it.
-  Widget _buildPrice() {
+  Widget _buildPrice(BuildContext context) {
     return Text.rich(
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
@@ -1366,23 +1367,23 @@ class _StockCard extends StatelessWidget {
         children: [
           TextSpan(
             text: _formatAmount(stock.prixHt),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w800,
-              color: ColorManager.textPrimary,
+              color: context.dayco.textPrimary,
             ),
           ),
-          const TextSpan(
+          TextSpan(
             text: ' DT',
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
-              color: ColorManager.textSecondary,
+              color: context.dayco.textSecondary,
             ),
           ),
-          const TextSpan(
+          TextSpan(
             text: ' HT',
-            style: TextStyle(fontSize: 9.5, color: ColorManager.textTertiary),
+            style: TextStyle(fontSize: 9.5, color: context.dayco.textTertiary),
           ),
         ],
       ),
@@ -1465,9 +1466,9 @@ class _ReservationTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: ColorManager.greybg,
+        color: context.dayco.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: ColorManager.lightGrey2),
+        border: Border.all(color: context.dayco.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1479,10 +1480,10 @@ class _ReservationTile extends StatelessWidget {
                   reservation.clientRaisonSociale,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 13.5,
-                    color: ColorManager.textPrimary,
+                    color: context.dayco.textPrimary,
                   ),
                 ),
               ),
@@ -1496,10 +1497,10 @@ class _ReservationTile extends StatelessWidget {
                 child: Text(
                   'Reste ${reservation.quantiteRestante}'
                   ' / ${reservation.quantiteInitiale}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: ColorManager.textSecondary,
+                    color: context.dayco.textSecondary,
                   ),
                 ),
               ),
@@ -1507,11 +1508,17 @@ class _ReservationTile extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _buildDetailRow(
+            context,
             Icons.receipt_long_outlined,
             reservation.numeroCommande,
           ),
-          _buildDetailRow(Icons.person_outline, reservation.utilisateur),
           _buildDetailRow(
+            context,
+            Icons.person_outline,
+            reservation.utilisateur,
+          ),
+          _buildDetailRow(
+            context,
             Icons.schedule,
             _formatMoment(reservation.dateCreation, withTime: true),
           ),
@@ -1520,7 +1527,7 @@ class _ReservationTile extends StatelessWidget {
     );
   }
 
-  Widget _buildDetailRow(IconData icon, String value) {
+  Widget _buildDetailRow(BuildContext context, IconData icon, String value) {
     final text = value.trim();
     if (text.isEmpty) {
       return const SizedBox.shrink();
@@ -1530,16 +1537,16 @@ class _ReservationTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 3),
       child: Row(
         children: [
-          Icon(icon, size: 13, color: ColorManager.textTertiary),
+          Icon(icon, size: 13, color: context.dayco.textTertiary),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: ColorManager.textSecondary,
+                color: context.dayco.textSecondary,
               ),
             ),
           ),
@@ -1594,10 +1601,10 @@ class _SkeletonCardState extends State<_SkeletonCard>
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
-      color: ColorManager.cardColor,
+      color: context.dayco.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: ColorManager.lightGrey2),
+        side: BorderSide(color: context.dayco.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
