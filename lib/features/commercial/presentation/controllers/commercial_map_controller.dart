@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../../tournee/presentation/tournee_controller.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -542,6 +543,8 @@ class CommercialMapController extends GetxController {
   Future<void> logout() async {
     // Clear all cached data before logout
     _clearAllCache();
+    // Stop sharing the position and drop the day's tour data of this account.
+    await TourneeController.onLogout();
     await _authService.logout();
     Get.offAllNamed(AppRoutes.login);
   }

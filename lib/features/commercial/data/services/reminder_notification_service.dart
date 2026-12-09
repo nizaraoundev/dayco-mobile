@@ -58,6 +58,31 @@ class ReminderNotificationService {
     }
   }
 
+  /// Immediate notification about the day's tour (new or changed programme).
+  Future<void> showTourneeNotice(String title, String body) async {
+    await init();
+    if (!_ready) return;
+    try {
+      await _plugin.show(
+        7001,
+        title,
+        body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'tournees',
+            'Tournées',
+            channelDescription: 'Programme de tournée publié ou modifié',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+      );
+    } catch (error) {
+      debugPrint('Tour notification unavailable: $error');
+    }
+  }
+
   /// (Re)schedules one reminder. A reminder that is done, or already past, is
   /// cancelled rather than scheduled.
   Future<void> schedule(ClientReminder reminder) async {

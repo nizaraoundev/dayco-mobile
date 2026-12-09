@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../tournee/presentation/pages/tournee_today_page.dart';
+import '../../../tournee/presentation/widgets/tournee_banner.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../../core/assets/images.dart';
 import '../../../../core/services/language_service.dart';
@@ -818,7 +820,10 @@ class CommercialMapPage extends StatelessWidget {
               child: Obx(
                 () => controller.isPickingLocationFromMap.value
                     ? _buildPickingBanner(controller)
-                    : Row(
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
                         children: [
                           Material(
                             color: Colors.white,
@@ -860,6 +865,10 @@ class CommercialMapPage extends StatelessWidget {
                             ),
                           ),
                           _buildSyncStatus(context),
+                        ],
+                      ),
+                          // Today's tour, when one is published.
+                          const TourneeBanner(),
                         ],
                       ),
               ),
@@ -1895,6 +1904,17 @@ class CommercialMapPage extends StatelessWidget {
                   // Main part of the drawer: one tall, separate card per
                   // action so they are the obvious thing to tap.
                   _drawerSectionLabel('Actions'),
+                  _drawerActionTile(
+                    icon: Icons.route,
+                    iconColor: ColorManager.primaryColor,
+                    title: 'Ma tournée du jour',
+                    subtitle: 'Programme, check-in et activités',
+                    onTap: () {
+                      Get.back();
+                      Get.to(() => const TourneeTodayPage());
+                    },
+                  ),
+                  const SizedBox(height: 10),
                   _drawerActionTile(
                     icon: Icons.add_business_outlined,
                     iconColor: const Color(0xFF16A34A),
