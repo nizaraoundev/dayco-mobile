@@ -65,10 +65,11 @@
           lib/features/commercial/data/services/map_service.dart, which is used
           for the Directions web service. They drifted apart once and the map
           kept failing against the old key while the Dart side had the new one.
+          iOS reads the same key in ios/Runner/AppDelegate.swift.
         -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyDLWyxEelHv2xAKqUVrMGDzzNmZRUrg9jU" />
+            android:value="AIzaSyAvt6T4bGTPH_oRXArlQQ8l6vMo_LIhP_o" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
