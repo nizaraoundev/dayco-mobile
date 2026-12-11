@@ -87,6 +87,14 @@ class TourneeApi {
     return PieceJointe.fromJson(res.data!);
   }
 
+  /// On-demand sharing: does a manager watch the live map right now, and how
+  /// often to send a fix meanwhile.
+  Future<({bool actif, int intervalleSecondes})> demandePartage() async {
+    final res = await _dio.get<Map<String, dynamic>>('$_base/positions/demande');
+    final d = res.data ?? const {};
+    return (actif: d['actif'] == true, intervalleSecondes: (d['intervalleSecondes'] as num?)?.toInt() ?? 10);
+  }
+
   /// Live tracking: a batch of GPS fixes. Returns `trackingActif`.
   Future<bool> sendPositions(List<Map<String, dynamic>> positions) async {
     final res = await _dio.post<Map<String, dynamic>>('$_base/positions', data: {'positions': positions});

@@ -80,6 +80,19 @@ class EtapePage extends StatelessWidget {
                       style: const TextStyle(color: ColorManager.neutralGray),
                     ),
                   ],
+                  if (e.motifNonRealisation == null && (e.commentaireStatut ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: ColorManager.successSurface,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text('Note de visite : ${e.commentaireStatut}',
+                          style: const TextStyle(color: ColorManager.onSuccessSurface)),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -131,7 +144,9 @@ class EtapePage extends StatelessWidget {
                             minimumSize: const Size.fromHeight(50),
                             backgroundColor: ColorManager.successColor,
                           ),
-                          onPressed: c.busy.value ? null : () => c.checkOutEtTerminer(e),
+                          onPressed: c.busy.value
+                              ? null
+                              : () => e.activites.isEmpty ? _faite(context, c, e) : c.checkOutEtTerminer(e),
                           icon: const Icon(Icons.check_circle_outline),
                           label: const Text('Terminer la visite'),
                         ),
@@ -161,6 +176,17 @@ class EtapePage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!onSite) ...[
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              backgroundColor: ColorManager.successColor,
+            ),
+            onPressed: c.busy.value ? null : () => _faite(context, c, e),
+            icon: const Icon(Icons.task_alt),
+            label: const Text('Marquer la visite comme faite',
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
               if (e.hasPosition)
@@ -205,6 +231,52 @@ class EtapePage extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// One tap "done" with an optional note about the visit.
+  Future<void> _faite(BuildContext context, TourneeController c, Etape e) async {
+    final note = TextEditingController();
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.viewInsetsOf(ctx).bottom + 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Visite faite · ${e.libelleCible}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            const Text('Ajoutez une note pour votre responsable (facultatif).',
+                style: TextStyle(color: ColorManager.neutralGray)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: note,
+              autofocus: true,
+              maxLines: 4,
+              minLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: 'Ex. : client satisfait, commande prévue la semaine prochaine…',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
+                backgroundColor: ColorManager.successColor,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              icon: const Icon(Icons.check),
+              label: const Text('Valider'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) await c.faite(e, note: note.text);
   }
 
   Future<void> _itineraire(TourneeController c, Etape e) async {

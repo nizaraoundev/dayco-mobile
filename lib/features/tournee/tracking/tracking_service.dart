@@ -10,11 +10,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tracking_task_handler.dart';
 
-/// Starts and stops the GPS foreground service from the app (main isolate).
+/// Starts and stops the position-sharing service from the app (main isolate).
 ///
-/// Tracking only runs during a tour: from "Démarrer" (or the first check-in)
-/// until the day is closed, the user logs out, or the backend answers that
-/// tracking is no longer active.
+/// The service runs while the app is open on a day with an open tour, and
+/// keeps running in the background only once the tour is started. Even then
+/// it reads the GPS and sends a fix only while a manager has the live map
+/// open (asked every 10 s); otherwise it sends nothing.
 class TrackingService {
   TrackingService._();
   static final TrackingService instance = TrackingService._();
@@ -34,14 +35,14 @@ class TrackingService {
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'tournee_tracking',
         channelName: 'Suivi de tournée',
-        channelDescription: 'Affichée tant que la position est partagée pendant la tournée',
+        channelDescription: 'Affichée pendant la tournée ; la position n\'est partagée que lorsque votre responsable consulte la carte',
         channelImportance: NotificationChannelImportance.LOW,
         priority: NotificationPriority.LOW,
         onlyAlertOnce: true,
       ),
       iosNotificationOptions: const IOSNotificationOptions(showNotification: false, playSound: false),
       foregroundTaskOptions: ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.repeat(TrackingSettings.heartbeat.inMilliseconds),
+        eventAction: ForegroundTaskEventAction.repeat(TrackingSettings.tick.inMilliseconds),
         autoRunOnBoot: false,
         allowWakeLock: true,
         allowWifiLock: true,
@@ -110,9 +111,10 @@ class TrackingService {
         final go = await Get.dialog<bool>(AlertDialog(
           title: const Text('Suivi écran éteint'),
           content: const Text(
-            'Pour que votre position reste partagée quand le téléphone est verrouillé, '
-            'choisissez « Toujours autoriser » à l\'écran suivant. '
-            'Le suivi ne fonctionne que pendant la tournée et s\'arrête à la clôture.',
+            'Votre responsable peut voir votre position pendant la tournée, uniquement '
+            'lorsqu\'il consulte la carte en direct, même si votre téléphone est verrouillé. '
+            'Choisissez « Toujours autoriser » à l\'écran suivant. '
+            'Le partage s\'arrête à la clôture de la journée.',
           ),
           actions: [
             TextButton(onPressed: () => Get.back(result: false), child: const Text('Plus tard')),
@@ -144,15 +146,15 @@ class TrackingService {
     await FlutterForegroundTask.startService(
       serviceId: _serviceId,
       serviceTypes: const [ForegroundServiceTypes.location],
-      notificationTitle: 'Suivi de tournée actif',
-      notificationText: 'Votre position est partagée avec votre responsable pendant la tournée.',
+      notificationTitle: 'Tournée en cours',
+      notificationText: 'Position partagée uniquement quand votre responsable consulte la carte.',
       callback: startTrackingCallback,
     );
   }
 
-  /// Asks the service to send what it holds now (e.g. right after a check-in).
+  /// Asks the service to check right away whether to share (e.g. after a check-in).
   void flushNow() {
-    FlutterForegroundTask.sendDataToTask('flush');
+    FlutterForegroundTask.sendDataToTask('tick');
   }
 
   Future<void> stop() async {

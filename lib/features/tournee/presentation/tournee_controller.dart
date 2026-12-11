@@ -59,9 +59,17 @@ class TourneeController extends GetxController with WidgetsBindingObserver {
     await load();
   }
 
+  bool _foreground = true;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) load(silent: true);
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground) {
+      load(silent: true);
+    } else if (state == AppLifecycleState.paused) {
+      // Leaving the app: sharing stops unless the tour is under way.
+      _syncTracking();
+    }
   }
 
   @override
@@ -113,10 +121,13 @@ class TourneeController extends GetxController with WidgetsBindingObserver {
     );
   }
 
-  /// Tracking runs only while today's programme is EN_COURS.
+  /// The sharing service runs while the app is open on a day with an open
+  /// tour, and in the background only once the tour is started. It sends a
+  /// position only while a manager watches the live map.
   Future<void> _syncTracking() async {
     final p = programme.value;
-    final shouldRun = p != null && p.isToday && p.statut == ProgrammeStatut.EN_COURS;
+    final open = p != null && p.isToday && p.isOpen;
+    final shouldRun = open && (_foreground || p.statut == ProgrammeStatut.EN_COURS);
     final running = await TrackingService.instance.isRunning;
     if (shouldRun && !running) {
       await _startTracking(askPermissions: false);
@@ -227,6 +238,13 @@ class TourneeController extends GetxController with WidgetsBindingObserver {
       final current = next.etapes.firstWhere((x) => x.id == e.id, orElse: () => e);
       return r.statut(next, current, EtapeStatut.TERMINEE);
     }, ok: 'Étape terminée');
+  }
+
+  /// One tap "visit done", with an optional note (no check-in / activity needed).
+  Future<void> faite(Etape e, {String? note}) async {
+    final pos = await Geolocator.getLastKnownPosition();
+    await _run((r, p) => r.faite(p, e, note: note, lat: pos?.latitude, lng: pos?.longitude, precision: pos?.accuracy),
+        ok: 'Visite marquée comme faite');
   }
 
   Future<void> nonRealisee(Etape e, {required String motif, String? commentaire}) =>

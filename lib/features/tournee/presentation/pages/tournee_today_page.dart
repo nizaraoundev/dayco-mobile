@@ -463,7 +463,15 @@ class _EtapeTile extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(sub, style: const TextStyle(color: ColorManager.neutralGray, fontSize: 12.5)),
                       ],
-                      if (etape.activites.isNotEmpty) ...[
+                      if (etape.motifNonRealisation == null && (etape.commentaireStatut ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          '“${etape.commentaireStatut}”',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, fontStyle: FontStyle.italic),
+                        ),
+                      ] else if (etape.activites.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
                           '${etape.activites.length} activité${etape.activites.length > 1 ? 's' : ''}',

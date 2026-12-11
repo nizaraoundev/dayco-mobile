@@ -103,6 +103,41 @@ class TourneeRepository {
     );
   }
 
+  /// One tap "visit done" with an optional note: the backend records arrival,
+  /// a visit activity carrying the note and departure, then closes the stop.
+  Future<Programme> faite(Programme p, Etape e,
+      {String? note, double? lat, double? lng, double? precision}) {
+    final now = DateTime.now();
+    final text = note == null || note.trim().isEmpty ? null : note.trim();
+    final started = p.statut == ProgrammeStatut.PUBLIE ? p.copyWith(statut: ProgrammeStatut.EN_COURS, demarreLe: now) : p;
+    final visite = Activite(
+      id: 'local-${_uuid.v4()}',
+      etapeId: e.id,
+      type: TypeActivite.VISITE_CLIENT,
+      commentaire: text,
+      donnees: const {'objet': 'COURTOISIE', 'saisieRapide': true},
+      createdAt: now,
+      pending: true,
+    );
+    return _write(
+      started.replaceEtape(e.copyWith(
+        statut: EtapeStatut.TERMINEE,
+        checkInAt: e.checkInAt ?? now,
+        checkOutAt: e.checkOutAt ?? now,
+        commentaireStatut: text,
+        activites: [...e.activites, if (text != null || e.activites.isEmpty) visite],
+      )),
+      OutboxOp(kind: 'faite', method: 'POST', path: '$_base/etapes/${e.id}/faite', body: {
+        if (text != null) 'note': text,
+        if (lat != null) 'latitude': lat,
+        if (lng != null) 'longitude': lng,
+        if (precision != null) 'precisionM': precision,
+        'horodatageClient': now.toUtc().toIso8601String(),
+        'idempotencyKey': _uuid.v4(),
+      }),
+    );
+  }
+
   /// TERMINEE (needs an activity, RG-05), NON_REALISEE or REPORTEE (need a reason).
   Future<Programme> statut(Programme p, Etape e, EtapeStatut statut,
       {String? motif, String? commentaire, String? reporteeVersDate}) {
