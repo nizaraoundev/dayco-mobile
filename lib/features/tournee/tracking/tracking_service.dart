@@ -12,10 +12,10 @@ import 'tracking_task_handler.dart';
 
 /// Starts and stops the position-sharing service from the app (main isolate).
 ///
-/// The service runs while the app is open on a day with an open tour, and
-/// keeps running in the background only once the tour is started. Even then
-/// it reads the GPS and sends a fix only while a manager has the live map
-/// open (asked every 10 s); otherwise it sends nothing.
+/// The service runs during working hours (08:00–19:00), app open or in the
+/// background, whether or not the commercial has a programme that day. It
+/// reads the GPS and sends a fix only while a manager has the live map open
+/// (asked every 10 s); otherwise it sends nothing.
 class TrackingService {
   TrackingService._();
   static final TrackingService instance = TrackingService._();
@@ -34,8 +34,8 @@ class TrackingService {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'tournee_tracking',
-        channelName: 'Suivi de tournée',
-        channelDescription: 'Affichée pendant la tournée ; la position n\'est partagée que lorsque votre responsable consulte la carte',
+        channelName: 'Suivi commercial',
+        channelDescription: 'Affichée de 08:00 à 19:00 ; la position n\'est partagée que lorsque votre responsable consulte la carte',
         channelImportance: NotificationChannelImportance.LOW,
         priority: NotificationPriority.LOW,
         onlyAlertOnce: true,
@@ -111,10 +111,10 @@ class TrackingService {
         final go = await Get.dialog<bool>(AlertDialog(
           title: const Text('Suivi écran éteint'),
           content: const Text(
-            'Votre responsable peut voir votre position pendant la tournée, uniquement '
+            'De 08:00 à 19:00, votre responsable peut voir votre position, uniquement '
             'lorsqu\'il consulte la carte en direct, même si votre téléphone est verrouillé. '
             'Choisissez « Toujours autoriser » à l\'écran suivant. '
-            'Le partage s\'arrête à la clôture de la journée.',
+            'Rien n\'est partagé en dehors de ces horaires.',
           ),
           actions: [
             TextButton(onPressed: () => Get.back(result: false), child: const Text('Plus tard')),
@@ -146,8 +146,8 @@ class TrackingService {
     await FlutterForegroundTask.startService(
       serviceId: _serviceId,
       serviceTypes: const [ForegroundServiceTypes.location],
-      notificationTitle: 'Tournée en cours',
-      notificationText: 'Position partagée uniquement quand votre responsable consulte la carte.',
+      notificationTitle: 'Suivi commercial',
+      notificationText: 'De ${TrackingSettings.hoursLabel}, position partagée uniquement quand votre responsable consulte la carte.',
       callback: startTrackingCallback,
     );
   }

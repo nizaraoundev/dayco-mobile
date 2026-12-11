@@ -10,6 +10,7 @@ import '../../commercial/data/services/reminder_notification_service.dart';
 import '../data/tournee_models.dart';
 import '../data/tournee_repository.dart';
 import '../tracking/tracking_service.dart';
+import '../tracking/tracking_task_handler.dart';
 
 /// State of the commercial's day: the programme, the offline queue and the
 /// GPS tracking that runs while the tour is in progress.
@@ -60,15 +61,13 @@ class TourneeController extends GetxController with WidgetsBindingObserver {
   }
 
   bool _foreground = true;
+  bool _permissionsAsked = false;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
     if (_foreground) {
       load(silent: true);
-    } else if (state == AppLifecycleState.paused) {
-      // Leaving the app: sharing stops unless the tour is under way.
-      _syncTracking();
     }
   }
 
@@ -121,16 +120,17 @@ class TourneeController extends GetxController with WidgetsBindingObserver {
     );
   }
 
-  /// The sharing service runs while the app is open on a day with an open
-  /// tour, and in the background only once the tour is started. It sends a
+  /// The sharing service runs until 19:00, app open or in the background, with
+  /// or without a programme (started early, it waits for 08:00). It sends a
   /// position only while a manager watches the live map.
   Future<void> _syncTracking() async {
-    final p = programme.value;
-    final open = p != null && p.isToday && p.isOpen;
-    final shouldRun = open && (_foreground || p.statut == ProgrammeStatut.EN_COURS);
+    final shouldRun = DateTime.now().hour < TrackingSettings.endHour;
     final running = await TrackingService.instance.isRunning;
     if (shouldRun && !running) {
-      await _startTracking(askPermissions: false);
+      // Ask for the location permission once per session; afterwards start silently.
+      final ask = !_permissionsAsked;
+      _permissionsAsked = true;
+      await _startTracking(askPermissions: ask);
     } else if (!shouldRun && running) {
       await TrackingService.instance.stop();
     }
@@ -278,12 +278,8 @@ class TourneeController extends GetxController with WidgetsBindingObserver {
 
   Future<bool> cloturer({String? remarque, double? km}) async {
     await _run((r, p) => r.cloturer(p, remarque: remarque, km: km), ok: 'Tournée clôturée');
-    final closed = programme.value?.statut == ProgrammeStatut.CLOTURE;
-    if (closed) {
-      await TrackingService.instance.stop();
-      tracking.value = false;
-    }
-    return closed;
+    // Closing the tour does not stop the live sharing: it runs until 19:00.
+    return programme.value?.statut == ProgrammeStatut.CLOTURE;
   }
 
   Future<List<Programme>> history() async => (await repo).history();

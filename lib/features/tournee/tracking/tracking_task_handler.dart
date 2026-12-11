@@ -20,12 +20,21 @@ class TrackingSettings {
 
   /// SharedPreferences key of the user the service runs for.
   static const ownerKey = 'tournee_tracking_owner';
+
+  /// Working hours of the live tracking (local time), same as the backend.
+  static const startHour = 8;
+  static const endHour = 19;
+
+  static bool inWorkingHours(DateTime now) => now.hour >= startHour && now.hour < endHour;
+
+  static String get hoursLabel => '${startHour.toString().padLeft(2, '0')}:00–$endHour:00';
 }
 
-/// On-demand position sharing. Every 10 s the service asks the backend whether
-/// a manager has the live map open; only then does it read the GPS and send one
-/// fix. Nothing is stored: when nobody watches, the GPS is not used at all.
-/// Stops itself when the backend says the day's tour is no longer open.
+/// On-demand position sharing during working hours (08:00–19:00), with or
+/// without a programme, app open or in the background. Every 10 s the service
+/// asks the backend whether a manager has the live map open; only then does it
+/// read the GPS and send one fix. Nothing is stored: when nobody watches, the
+/// GPS is not used at all. Idle before 08:00; stops itself at 19:00.
 class TrackingTaskHandler extends TaskHandler {
   final TourneeApi _api = TourneeApi();
   bool _sharing = false;
@@ -50,6 +59,18 @@ class TrackingTaskHandler extends TaskHandler {
     if (_busy) return;
     _busy = true;
     try {
+      final now = DateTime.now();
+      if (!TrackingSettings.inWorkingHours(now)) {
+        _sharing = false;
+        if (now.hour >= TrackingSettings.endHour) {
+          // End of the working day: the app starts the service again tomorrow.
+          FlutterForegroundTask.sendDataToMain({'event': 'tracking_inactif'});
+          await FlutterForegroundTask.stopService();
+        } else {
+          _notify();
+        }
+        return;
+      }
       if (!_sharing) {
         final demande = await _api.demandePartage();
         if (!demande.actif) {
@@ -93,10 +114,10 @@ class TrackingTaskHandler extends TaskHandler {
     final hh = sent?.hour.toString().padLeft(2, '0');
     final mm = sent?.minute.toString().padLeft(2, '0');
     FlutterForegroundTask.updateService(
-      notificationTitle: recent ? 'Position partagée' : 'Tournée en cours',
+      notificationTitle: recent ? 'Position partagée' : 'Suivi commercial',
       notificationText: recent
           ? 'Votre responsable consulte la carte · envoyée à $hh:$mm'
-          : 'Position partagée uniquement quand votre responsable consulte la carte.',
+          : 'De ${TrackingSettings.hoursLabel}, position partagée uniquement quand votre responsable consulte la carte.',
     );
   }
 }
