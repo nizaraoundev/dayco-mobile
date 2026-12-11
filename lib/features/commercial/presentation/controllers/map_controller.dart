@@ -152,16 +152,7 @@ class MapController extends GetxController {
 
     currentRoute.value = route;
 
-    // Main route polyline
-    polylines.add(
-      Polyline(
-        polylineId: PolylineId('route_${route.id}'),
-        points: route.polylinePoints,
-        color: const Color(0xFF008DD2),
-        width: 5,
-        patterns: [PatternItem.dash(20), PatternItem.gap(10)],
-      ),
-    );
+    // No route line on the map: only the stops are shown.
 
     // Add waypoint circles
     circles.clear();

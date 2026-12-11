@@ -382,16 +382,6 @@ class _CircuitMap extends StatelessWidget {
         child: GoogleMap(
           initialCameraPosition: CameraPosition(target: points.first, zoom: 11),
           markers: markers,
-          polylines: {
-            if (points.length > 1)
-              Polyline(
-                polylineId: const PolylineId('circuit'),
-                points: points,
-                width: 3,
-                color: ColorManager.primaryColor,
-                patterns: [PatternItem.dash(18), PatternItem.gap(10)],
-              ),
-          },
           myLocationEnabled: true,
           myLocationButtonEnabled: false,
           zoomControlsEnabled: false,

@@ -43,7 +43,9 @@ class TrackingService {
       iosNotificationOptions: const IOSNotificationOptions(showNotification: false, playSound: false),
       foregroundTaskOptions: ForegroundTaskOptions(
         eventAction: ForegroundTaskEventAction.repeat(TrackingSettings.tick.inMilliseconds),
-        autoRunOnBoot: false,
+        // Keeps sharing available after a reboot or an app update, without opening the app.
+        autoRunOnBoot: true,
+        autoRunOnMyPackageReplaced: true,
         allowWakeLock: true,
         allowWifiLock: true,
       ),

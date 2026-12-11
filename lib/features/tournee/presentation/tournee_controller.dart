@@ -10,7 +10,6 @@ import '../../commercial/data/services/reminder_notification_service.dart';
 import '../data/tournee_models.dart';
 import '../data/tournee_repository.dart';
 import '../tracking/tracking_service.dart';
-import '../tracking/tracking_task_handler.dart';
 
 /// State of the commercial's day: the programme, the offline queue and the
 /// GPS tracking that runs while the tour is in progress.
@@ -120,19 +119,17 @@ class TourneeController extends GetxController with WidgetsBindingObserver {
     );
   }
 
-  /// The sharing service runs until 19:00, app open or in the background, with
-  /// or without a programme (started early, it waits for 08:00). It sends a
-  /// position only while a manager watches the live map.
+  /// The sharing service keeps running while the commercial is signed in, app
+  /// open or in the background, with or without a programme. It shares only
+  /// from 08:00 to 19:00, and only while a manager watches the live map;
+  /// outside those hours it stays idle. Stopped on logout.
   Future<void> _syncTracking() async {
-    final shouldRun = DateTime.now().hour < TrackingSettings.endHour;
     final running = await TrackingService.instance.isRunning;
-    if (shouldRun && !running) {
+    if (!running) {
       // Ask for the location permission once per session; afterwards start silently.
       final ask = !_permissionsAsked;
       _permissionsAsked = true;
       await _startTracking(askPermissions: ask);
-    } else if (!shouldRun && running) {
-      await TrackingService.instance.stop();
     }
     tracking.value = await TrackingService.instance.isRunning;
   }

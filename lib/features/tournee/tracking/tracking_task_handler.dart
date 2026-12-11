@@ -32,7 +32,8 @@ class TrackingSettings {
 /// without a programme, app open or in the background. Every 10 s the service
 /// asks the backend whether a manager has the live map open; only then does it
 /// read the GPS and send one fix. Nothing is stored: when nobody watches, the
-/// GPS is not used at all. Idle before 08:00; stops itself at 19:00.
+/// GPS is not used at all. Outside working hours it stays idle (no GPS, no
+/// network) so sharing resumes on its own the next morning.
 class TrackingTaskHandler extends TaskHandler {
   final TourneeApi _api = TourneeApi();
   bool _sharing = false;
@@ -59,13 +60,7 @@ class TrackingTaskHandler extends TaskHandler {
       final now = DateTime.now();
       if (!TrackingSettings.inWorkingHours(now)) {
         _sharing = false;
-        if (now.hour >= TrackingSettings.endHour) {
-          // End of the working day: the app starts the service again tomorrow.
-          FlutterForegroundTask.sendDataToMain({'event': 'tracking_inactif'});
-          await FlutterForegroundTask.stopService();
-        } else {
-          _notify();
-        }
+        _notify(paused: true);
         return;
       }
       if (!_sharing) {
@@ -76,10 +71,8 @@ class TrackingTaskHandler extends TaskHandler {
         }
         _sharing = true;
       }
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 8)),
-      );
-      if (pos.accuracy > TrackingSettings.maxPrecisionM) return;
+      final pos = await _position();
+      if (pos == null || pos.accuracy > TrackingSettings.maxPrecisionM) return;
       _sharing = await _api.sendPositions([
         {
           'latitude': pos.latitude,
@@ -92,11 +85,10 @@ class TrackingTaskHandler extends TaskHandler {
       ]);
       _notify();
     } on DioException catch (e) {
+      // Refused by the server (outside its hours) or network down: ask again on the next tick.
       if (e.response?.statusCode == 409 && TourneeApi.errorCode(e) == 'TRACKING_INACTIF') {
-        FlutterForegroundTask.sendDataToMain({'event': 'tracking_inactif'});
-        await FlutterForegroundTask.stopService();
+        _sharing = false;
       }
-      // Network down: try again on the next tick.
     } catch (_) {
       // No GPS fix (tunnel, GPS off): try again on the next tick.
     } finally {
@@ -104,10 +96,24 @@ class TrackingTaskHandler extends TaskHandler {
     }
   }
 
-  /// The notification only says the location is on; it never mentions who looks at it.
-  void _notify() {
+  /// A fresh fix; in the background a cold GPS can time out, then a recent
+  /// last-known position (under 2 minutes) is used instead.
+  Future<Position?> _position() async {
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 8)),
+      );
+    } catch (_) {
+      final last = await Geolocator.getLastKnownPosition();
+      if (last == null || DateTime.now().difference(last.timestamp) > const Duration(minutes: 2)) return null;
+      return last;
+    }
+  }
+
+  /// The notification only says whether the location is on; it never mentions who looks at it.
+  void _notify({bool paused = false}) {
     FlutterForegroundTask.updateService(
-      notificationTitle: 'Localisation activée',
+      notificationTitle: paused ? 'Localisation en pause' : 'Localisation activée',
       notificationText: 'Dayco',
     );
   }
