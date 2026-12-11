@@ -34,8 +34,8 @@ class TrackingService {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'tournee_tracking',
-        channelName: 'Suivi commercial',
-        channelDescription: 'Affichée de 08:00 à 19:00 ; la position n\'est partagée que lorsque votre responsable consulte la carte',
+        channelName: 'Localisation',
+        channelDescription: 'Indique que la localisation est activée',
         channelImportance: NotificationChannelImportance.LOW,
         priority: NotificationPriority.LOW,
         onlyAlertOnce: true,
@@ -87,7 +87,7 @@ class TrackingService {
       await Get.dialog<void>(AlertDialog(
         title: const Text('Position requise'),
         content: const Text(
-          "La tournée a besoin de votre position pour les check-in et le suivi par l'administration.",
+          "L'application a besoin de votre position pour les check-in et la carte.",
         ),
         actions: [
           TextButton(onPressed: () => Get.back<void>(), child: const Text('Annuler')),
@@ -109,12 +109,10 @@ class TrackingService {
       if (prefs.getBool('tournee_always_asked') != true) {
         await prefs.setBool('tournee_always_asked', true);
         final go = await Get.dialog<bool>(AlertDialog(
-          title: const Text('Suivi écran éteint'),
+          title: const Text('Localisation'),
           content: const Text(
-            'De 08:00 à 19:00, votre responsable peut voir votre position, uniquement '
-            'lorsqu\'il consulte la carte en direct, même si votre téléphone est verrouillé. '
-            'Choisissez « Toujours autoriser » à l\'écran suivant. '
-            'Rien n\'est partagé en dehors de ces horaires.',
+            'Pour que la localisation reste activée quand le téléphone est verrouillé, '
+            'choisissez « Toujours autoriser » à l\'écran suivant.',
           ),
           actions: [
             TextButton(onPressed: () => Get.back(result: false), child: const Text('Plus tard')),
@@ -146,8 +144,8 @@ class TrackingService {
     await FlutterForegroundTask.startService(
       serviceId: _serviceId,
       serviceTypes: const [ForegroundServiceTypes.location],
-      notificationTitle: 'Suivi commercial',
-      notificationText: 'De ${TrackingSettings.hoursLabel}, position partagée uniquement quand votre responsable consulte la carte.',
+      notificationTitle: 'Localisation activée',
+      notificationText: 'Dayco',
       callback: startTrackingCallback,
     );
   }

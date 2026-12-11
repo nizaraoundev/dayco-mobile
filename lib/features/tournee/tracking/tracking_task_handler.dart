@@ -26,8 +26,6 @@ class TrackingSettings {
   static const endHour = 19;
 
   static bool inWorkingHours(DateTime now) => now.hour >= startHour && now.hour < endHour;
-
-  static String get hoursLabel => '${startHour.toString().padLeft(2, '0')}:00–$endHour:00';
 }
 
 /// On-demand position sharing during working hours (08:00–19:00), with or
@@ -39,7 +37,6 @@ class TrackingTaskHandler extends TaskHandler {
   final TourneeApi _api = TourneeApi();
   bool _sharing = false;
   bool _busy = false;
-  DateTime? _lastSent;
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) => _tick();
@@ -93,7 +90,6 @@ class TrackingTaskHandler extends TaskHandler {
           'horodatageClient': pos.timestamp.toUtc().toIso8601String(),
         },
       ]);
-      _lastSent = DateTime.now();
       _notify();
     } on DioException catch (e) {
       if (e.response?.statusCode == 409 && TourneeApi.errorCode(e) == 'TRACKING_INACTIF') {
@@ -108,16 +104,11 @@ class TrackingTaskHandler extends TaskHandler {
     }
   }
 
+  /// The notification only says the location is on; it never mentions who looks at it.
   void _notify() {
-    final sent = _lastSent;
-    final recent = sent != null && DateTime.now().difference(sent) < const Duration(seconds: 30);
-    final hh = sent?.hour.toString().padLeft(2, '0');
-    final mm = sent?.minute.toString().padLeft(2, '0');
     FlutterForegroundTask.updateService(
-      notificationTitle: recent ? 'Position partagée' : 'Suivi commercial',
-      notificationText: recent
-          ? 'Votre responsable consulte la carte · envoyée à $hh:$mm'
-          : 'De ${TrackingSettings.hoursLabel}, position partagée uniquement quand votre responsable consulte la carte.',
+      notificationTitle: 'Localisation activée',
+      notificationText: 'Dayco',
     );
   }
 }
