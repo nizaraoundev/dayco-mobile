@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 import '../models/models.dart';
 
 /// Google Maps API Key
-const String googleMapsApiKey = 'AIzaSyDLWyxEelHv2xAKqUVrMGDzzNmZRUrg9jU';
+const String googleMapsApiKey = 'AIzaSyAvt6T4bGTPH_oRXArlQQ8l6vMo_LIhP_o';
 
 /// Map service for route optimization and directions
 class MapService extends GetxService {
