@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../../tournee/presentation/tournee_controller.dart';
+import '../../../tournee/tracking/tracking_service.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -498,7 +501,15 @@ class CommercialMapController extends GetxController {
     unawaited(_loadRegisteredPins().then((_) => _dropGhostLocalPins()));
     _loadSubmittedRecords();
     _loadConnectedProfile();
-    _getCurrentLocation();
+    // Resolving the position also settles the location permission, so the
+    // sharing service is started after it rather than racing it: asked first,
+    // it would see a permission that has not been granted yet and give up
+    // until the next launch.
+    unawaited(
+      _getCurrentLocation().then(
+        (_) => TrackingService.instance.ensureRunningForSession(),
+      ),
+    );
     unawaited(loadMyClients());
     unawaited(loadAllSubClientsAndProspectsForCommercial());
     unawaited(loadAnnotations());
@@ -708,56 +719,190 @@ class CommercialMapController extends GetxController {
     debugPrint('Showing ${cached.length} clients from the device cache.');
   }
 
+  /// How long a single high-accuracy fix attempt is allowed to run.
+  ///
+  /// Geolocator configures *no* time limit by default, so without this the
+  /// future can stay pending forever and the button spins with no way out —
+  /// which is exactly what happens indoors, in a vehicle, or on a cold GPS
+  /// start.
+  static const Duration _primaryFixTimeout = Duration(seconds: 15);
+
+  /// The second, cheaper attempt: coarser and through the plain Android
+  /// LocationManager, for devices where the Play Services fused provider
+  /// accepts the request and never calls back.
+  static const Duration _fallbackFixTimeout = Duration(seconds: 12);
+
+  /// Asks the platform for a fix, bounded on both sides.
+  ///
+  /// [timeout] is handed to the plugin *and* applied again on the Dart future:
+  /// the plugin's own limit relies on the native side answering, which is the
+  /// very thing that fails on some Android builds.
+  Future<Position> _requestFix({
+    required LocationAccuracy accuracy,
+    required bool forceLocationManager,
+    required Duration timeout,
+  }) {
+    final LocationSettings settings =
+        defaultTargetPlatform == TargetPlatform.android
+        ? AndroidSettings(
+            accuracy: accuracy,
+            forceLocationManager: forceLocationManager,
+            timeLimit: timeout,
+          )
+        : LocationSettings(accuracy: accuracy, timeLimit: timeout);
+
+    return Geolocator.getCurrentPosition(locationSettings: settings).timeout(
+      timeout + const Duration(seconds: 3),
+      onTimeout: () =>
+          throw TimeoutException('No location fix within ${timeout.inSeconds}s'),
+    );
+  }
+
+  /// Stores a resolved position and, on the add-client form, seeds the pin.
+  Future<void> _applyResolvedPosition(
+    Position position, {
+    required bool updateSelectionIfEmpty,
+  }) async {
+    currentPosition.value = position;
+
+    if (updateSelectionIfEmpty && selectedLocation.value == null) {
+      selectedLocation.value = LatLng(position.latitude, position.longitude);
+      await _refreshMarkers();
+      await _saveDraft();
+    }
+  }
+
+  void _locationErrorSnackbar(
+    String title,
+    String message, {
+    TextButton? action,
+  }) {
+    Get.snackbar(
+      title,
+      message,
+      backgroundColor: ColorManager.errorColor,
+      colorText: Colors.white,
+      duration: const Duration(seconds: 5),
+      mainButton: action,
+    );
+  }
+
   Future<Position?> refreshCurrentPosition({
     bool updateSelectionIfEmpty = false,
   }) async {
+    // A second tap while a fix is in flight used to start a competing
+    // request; the loser then cleared the spinner under the winner.
+    if (isLoadingLocation.value) return currentPosition.value;
+
     try {
       isLoadingLocation.value = true;
+
+      // The device-wide switch. Checked first, because with it off some OEMs
+      // throw and others simply never answer.
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        _locationErrorSnackbar(
+          _tr('locationServicesOff'),
+          _tr('enableLocationServices'),
+          action: TextButton(
+            onPressed: () {
+              Get.closeCurrentSnackbar();
+              Geolocator.openLocationSettings();
+            },
+            child: Text(
+              _tr('openSettings'),
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
+        );
+        return null;
+      }
 
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
-          Get.snackbar(
-            _tr('permissionDenied'),
-            _tr('allowLocation'),
-            backgroundColor: ColorManager.errorColor,
-            colorText: Colors.white,
-          );
+          _locationErrorSnackbar(_tr('permissionDenied'), _tr('allowLocation'));
           return null;
         }
       }
 
       if (permission == LocationPermission.deniedForever) {
-        Get.snackbar(
+        // Nothing we ask for will be shown again, so send the user to the
+        // app's settings page instead of leaving them at a dead end.
+        _locationErrorSnackbar(
           _tr('permissionDenied'),
           _tr('allowLocation'),
-          backgroundColor: ColorManager.errorColor,
-          colorText: Colors.white,
+          action: TextButton(
+            onPressed: () {
+              Get.closeCurrentSnackbar();
+              Geolocator.openAppSettings();
+            },
+            child: Text(
+              _tr('openSettings'),
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
         );
         return null;
       }
 
-      final position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-      );
+      // The cached fix lands instantly, so the map moves while the real one
+      // is still being acquired, and we keep something usable if it never is.
+      final lastKnown = await Geolocator.getLastKnownPosition();
+      if (lastKnown != null) currentPosition.value = lastKnown;
 
-      currentPosition.value = position;
-
-      if (updateSelectionIfEmpty && selectedLocation.value == null) {
-        selectedLocation.value = LatLng(position.latitude, position.longitude);
-        await _refreshMarkers();
-        await _saveDraft();
+      Position position;
+      try {
+        position = await _requestFix(
+          accuracy: LocationAccuracy.high,
+          forceLocationManager: false,
+          timeout: _primaryFixTimeout,
+        );
+      } on TimeoutException {
+        position = await _requestFix(
+          accuracy: LocationAccuracy.medium,
+          forceLocationManager: true,
+          timeout: _fallbackFixTimeout,
+        );
       }
 
-      return position;
-    } catch (e) {
-      Get.snackbar(
-        _tr('error'),
-        '${_tr('unableGetPosition')}: $e',
-        backgroundColor: ColorManager.errorColor,
-        colorText: Colors.white,
+      await _applyResolvedPosition(
+        position,
+        updateSelectionIfEmpty: updateSelectionIfEmpty,
       );
+      return position;
+    } on TimeoutException {
+      // Both attempts gave up. Fall back to whatever the device last knew
+      // rather than leaving the user with nothing.
+      final fallback =
+          currentPosition.value ?? await Geolocator.getLastKnownPosition();
+      if (fallback != null) {
+        await _applyResolvedPosition(
+          fallback,
+          updateSelectionIfEmpty: updateSelectionIfEmpty,
+        );
+        return fallback;
+      }
+      _locationErrorSnackbar(_tr('error'), _tr('positionTimeout'));
+      return null;
+    } on LocationServiceDisabledException {
+      _locationErrorSnackbar(
+        _tr('locationServicesOff'),
+        _tr('enableLocationServices'),
+        action: TextButton(
+          onPressed: () {
+            Get.closeCurrentSnackbar();
+            Geolocator.openLocationSettings();
+          },
+          child: Text(
+            _tr('openSettings'),
+            style: const TextStyle(color: Colors.white),
+          ),
+        ),
+      );
+      return null;
+    } catch (e) {
+      _locationErrorSnackbar(_tr('error'), '${_tr('unableGetPosition')}: $e');
       return null;
     } finally {
       isLoadingLocation.value = false;
@@ -816,8 +961,13 @@ class CommercialMapController extends GetxController {
     }
   }
 
+  /// True while [loadAllSubClientsAndProspectsForCommercial] is in flight, so
+  /// a list waiting on it can say so instead of claiming to be empty.
+  final RxBool isLoadingSubClients = false.obs;
+
   // Load all sub-clients and prospects for the current commercial
   Future<void> loadAllSubClientsAndProspectsForCommercial() async {
+    isLoadingSubClients.value = true;
     try {
       final prefs = await SharedPreferences.getInstance();
       final commercialId = prefs.getString('connected_user_id');
@@ -852,6 +1002,8 @@ class CommercialMapController extends GetxController {
           );
         }
       }
+    } finally {
+      isLoadingSubClients.value = false;
     }
   }
 
@@ -932,12 +1084,23 @@ class CommercialMapController extends GetxController {
 
       isCreatingClient.value = true;
 
-      final payload = <String, dynamic>{
-        'nom': nomController.text.trim(),
-        'prenom': prenomController.text.trim(),
-        'telephone': telephoneController.text.trim(),
-        'nomAgence': nomAgenceController.text.trim(),
-      };
+      // Empty fields are left out, not sent as "": the backend validates what
+      // it is given rather than what is missing, and refuses an empty string
+      // with "un ou plusieurs champs sont invalides". That matters now that a
+      // prospect may legitimately have none of these filled in.
+      final payload = <String, dynamic>{};
+
+      void putIfNotEmpty(String key, String value) {
+        final normalized = value.trim();
+        if (normalized.isNotEmpty) {
+          payload[key] = normalized;
+        }
+      }
+
+      putIfNotEmpty('nom', nomController.text);
+      putIfNotEmpty('prenom', prenomController.text);
+      putIfNotEmpty('telephone', telephoneController.text);
+      putIfNotEmpty('nomAgence', nomAgenceController.text);
 
       // Add location if selected
       final location = selectedLocation.value;
@@ -1149,10 +1312,111 @@ class CommercialMapController extends GetxController {
     final location = tappedLocation.value;
     if (location == null) return;
 
-    // Clears the form, so the location is applied afterwards.
-    openClientFormForKind(kind);
+    // A record is rarely invented on the spot: the commercial is usually
+    // standing in front of something already in their portfolio and is fixing
+    // where it sits. So the form opens on the matching list, offering to
+    // complete an existing record instead of creating a near-duplicate.
+    startExistingRecordSelectionAt(kind, location);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Choosing which existing record a tapped point belongs to
+  // ---------------------------------------------------------------------------
+
+  /// True while the form is open with the "which record is this?" list on top.
+  ///
+  /// For a B2B client or a sub-client the fields below stay disabled until the
+  /// question is answered, so nothing is typed into a form that is about to be
+  /// overwritten by a prefill. A prospect's form is never disabled: see
+  /// [isFormLockedForSelection].
+  final RxBool awaitingExistingRecordSelection = false.obs;
+
+  /// The point tapped on the map, held aside so it survives the prefill and
+  /// becomes the chosen record's new position.
+  final Rx<LatLng?> pendingRecordLocation = Rx<LatLng?>(null);
+
+  /// Whether the list is a gate or merely an offer.
+  ///
+  /// A prospect is whatever the commercial managed to gather in the street, so
+  /// the list sits above a form they can start typing into straight away. A
+  /// B2B client or sub-client is a known record, so the form waits.
+  bool get isFormLockedForSelection =>
+      awaitingExistingRecordSelection.value &&
+      activeClientKind != ClientKind.prospect;
+
+  /// Opens the form for [kind] on the list of existing records of that kind.
+  void startExistingRecordSelectionAt(ClientKind kind, LatLng location) {
+    _openBlankFormForKind(kind);
+
     selectedLocation.value = location;
+    pendingRecordLocation.value = location;
+    awaitingExistingRecordSelection.value = true;
     tappedLocation.value = null;
+
+    // The list the picker shows has to be there to be picked from.
+    if (kind != ClientKind.b2b) {
+      unawaited(loadAllSubClientsAndProspectsForCommercial());
+    }
+
+    unawaited(_refreshMarkers());
+  }
+
+  /// The records offered by the picker, for the kind the form is editing.
+  List<Map<String, dynamic>> get selectableExistingRecords {
+    switch (activeClientKind) {
+      case ClientKind.b2b:
+        return myClients.toList();
+      case ClientKind.prospect:
+        return mySubClients
+            .where((record) => _safeString(record['type']) == 'PROSPECT')
+            .toList();
+      case ClientKind.subClient:
+        return mySubClients
+            .where((record) => _safeString(record['type']) != 'PROSPECT')
+            .toList();
+    }
+  }
+
+  /// Fills the form from the chosen record, then moves it to the tapped point.
+  Future<void> applyPickedExistingRecord(Map<String, dynamic> record) async {
+    final location = pendingRecordLocation.value;
+
+    // Prefills every field and puts the form in update mode, so saving edits
+    // the existing record rather than creating a duplicate of it.
+    if (isSubClientRecord(record) ||
+        _safeString(record['type']).toUpperCase() == 'PROSPECT') {
+      selectSubClientForEdit(record);
+    } else {
+      await selectClientForLocationUpdate(record);
+    }
+
+    // The prefill restores the record's own position; the whole point of this
+    // flow is to replace it with the one just tapped.
+    if (location != null) {
+      selectedLocation.value = location;
+      await mapController?.animateCamera(
+        CameraUpdate.newLatLngZoom(location, 17),
+      );
+    }
+
+    awaitingExistingRecordSelection.value = false;
+    pendingRecordLocation.value = null;
+
+    await _refreshMarkers();
+    _saveDraft();
+  }
+
+  /// The point is not one of the listed records after all: the list goes away
+  /// and the form becomes a blank registration at that same point.
+  void startNewRecordAtPendingLocation() {
+    final kind = activeClientKind;
+    final location = pendingRecordLocation.value ?? selectedLocation.value;
+
+    _openBlankFormForKind(kind);
+    selectedLocation.value = location;
+
+    awaitingExistingRecordSelection.value = false;
+    pendingRecordLocation.value = null;
 
     unawaited(_refreshMarkers());
     _saveDraft();
@@ -1244,17 +1508,33 @@ class CommercialMapController extends GetxController {
   Future<void> pickLocationFromMap() => startLocationPicking();
 
   // Open client form
-  void openClientForm() {
-    showClientForm.value = true;
-    unawaited(loadMyClients());
-  }
+  void openClientForm() => openClientFormForKind(ClientKind.b2b);
 
-  /// Opens a blank form for one of the three kinds of record.
+  /// Opens the form for one of the three kinds of record, on its list.
   ///
   /// The kind is chosen up front, on the speed dial, rather than buried in a
   /// selector inside the form: it decides the colour, the fields and what the
   /// map pin will look like.
+  ///
+  /// Every way into this form goes through the list first, not only a tap on
+  /// the map: the commercial says which existing record they are completing,
+  /// or takes the escape hatch to register a new one. That is what keeps a
+  /// shop already in the portfolio from being entered a second time.
   void openClientFormForKind(ClientKind kind) {
+    _openBlankFormForKind(kind);
+
+    // No location to carry: opened from a button rather than from a point, so
+    // the chosen record keeps the position it already has.
+    pendingRecordLocation.value = null;
+    awaitingExistingRecordSelection.value = true;
+
+    if (kind != ClientKind.b2b) {
+      unawaited(loadAllSubClientsAndProspectsForCommercial());
+    }
+  }
+
+  /// The form itself, cleared and set to [kind], with no list over it.
+  void _openBlankFormForKind(ClientKind kind) {
     _clearForm();
     selectedClientForUpdate.value = null;
     selectedLocation.value = null;
@@ -1290,6 +1570,8 @@ class CommercialMapController extends GetxController {
   // Close client form
   void closeClientForm() {
     showClientForm.value = false;
+    awaitingExistingRecordSelection.value = false;
+    pendingRecordLocation.value = null;
     _clearForm();
     selectedClientForUpdate.value = null;
     selectedLocation.value = null;
@@ -1325,6 +1607,8 @@ class CommercialMapController extends GetxController {
     selectedClientForUpdate.value = null;
     isPickingLocationFromMap.value = false;
     hasPendingDragPosition.value = false;
+    awaitingExistingRecordSelection.value = false;
+    pendingRecordLocation.value = null;
   }
 
   // Fill form with current location
@@ -1529,15 +1813,21 @@ class CommercialMapController extends GetxController {
         // later, in the queue, with the form long gone and the commercial
         // somewhere else. The three fields `/sub-clients` insists on are
         // checked while the form is still open and can still be fixed.
-        final missing = <String>[
+        // A prospect is exempt from all three. It is registered from the
+        // street — a shop front, a position and whatever the commercial could
+        // get — so no field is demanded of it here, and an empty one is left
+        // out of the payload rather than sent as "". What the commercial saw
+        // is worth recording even when they learned nothing but where it was.
+        final missing = isProspectFormMode.value
+            ? const <String>[]
+            : <String>[
           if (nomController.text.trim().isEmpty) 'le nom',
           if (prenomController.text.trim().isEmpty) 'le prénom',
           if (telephoneController.text.trim().isEmpty) 'le téléphone',
         ];
         if (missing.isNotEmpty) {
           throw Exception(
-            'Le serveur exige ${missing.join(', ')} pour un sous-client ou '
-            'un prospect.',
+            'Le serveur exige ${missing.join(', ')} pour un sous-client.',
           );
         }
 

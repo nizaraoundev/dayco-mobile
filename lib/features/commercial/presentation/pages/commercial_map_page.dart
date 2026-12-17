@@ -399,11 +399,11 @@ class CommercialMapPage extends StatelessWidget {
                         onPressed: () {
                           Get.back();
                           controller.closeClientForm();
-                          controller.registrationType.value = 'sub_client';
-                          controller.isProspectFormMode.value = false;
-                          controller.selectedClientForUpdate.value = null;
-                          controller.selectedParentClientIds.clear();
-                          controller.openClientForm();
+                          // Sets the kind, clears the form and raises the
+                          // list in one step, like every other way in.
+                          controller.openClientFormForKind(
+                            ClientKind.subClient,
+                          );
                         },
                         icon: const Icon(Icons.person_add_alt_1),
                         label: Text(_tr('newSubClient')),
@@ -420,11 +420,7 @@ class CommercialMapPage extends StatelessWidget {
                         onPressed: () {
                           Get.back();
                           controller.closeClientForm();
-                          controller.registrationType.value = 'sub_client';
-                          controller.isProspectFormMode.value = true;
-                          controller.selectedClientForUpdate.value = null;
-                          controller.selectedParentClientIds.clear();
-                          controller.openClientForm();
+                          controller.openClientFormForKind(ClientKind.prospect);
                         },
                         icon: const Icon(Icons.person_search),
                         label: Text(_tr('newProspect')),
@@ -2422,24 +2418,53 @@ class CommercialMapPage extends StatelessWidget {
                             final fromTheField =
                                 controller.activeClientKind != ClientKind.b2b;
 
+                            final sections = fromTheField
+                                ? [
+                                    _buildFormIdentitySection(controller),
+                                    _buildFormLocationSection(controller),
+                                    _buildFormExtrasSection(controller),
+                                    _buildFormContactSection(controller),
+                                    _buildFormBrandsSection(controller),
+                                  ]
+                                : [
+                                    _buildFormIdentitySection(controller),
+                                    _buildFormContactSection(controller),
+                                    _buildFormLocationSection(controller),
+                                    _buildFormBrandsSection(controller),
+                                    _buildFormExtrasSection(controller),
+                                  ];
+
+                            // Opened from a tap on the map, the form first
+                            // asks which existing record that point belongs
+                            // to. For a client or a sub-client the fields are
+                            // shown but inert until it is answered, so nothing
+                            // is typed into a form about to be overwritten by
+                            // the prefill. A prospect's form stays live: the
+                            // list is only an offer to complete one.
+                            final showPicker =
+                                controller.awaitingExistingRecordSelection.value;
+                            final locked = controller.isFormLockedForSelection;
+
                             return Column(
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: fromTheField
-                                  ? [
-                                      _buildFormIdentitySection(controller),
-                                      _buildFormLocationSection(controller),
-                                      _buildFormExtrasSection(controller),
-                                      _buildFormContactSection(controller),
-                                      _buildFormBrandsSection(controller),
-                                    ]
-                                  : [
-                                      _buildFormIdentitySection(controller),
-                                      _buildFormContactSection(controller),
-                                      _buildFormLocationSection(controller),
-                                      _buildFormBrandsSection(controller),
-                                      _buildFormExtrasSection(controller),
-                                    ],
+                              children: [
+                                if (showPicker)
+                                  _buildFormClientPickerSection(controller),
+                                IgnorePointer(
+                                  ignoring: locked,
+                                  child: AnimatedOpacity(
+                                    duration: const Duration(milliseconds: 200),
+                                    opacity: locked ? 0.35 : 1,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: sections,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             );
                           }),
                         ),
@@ -2511,6 +2536,8 @@ class CommercialMapPage extends StatelessWidget {
                           ? controller.getClientDisplayName(
                               controller.selectedClientForUpdate.value!,
                             )
+                          : controller.isFormLockedForSelection
+                          ? "Sélectionnez l'enregistrement concerné"
                           : _formKindHint(kind),
                       style: TextStyle(
                         fontSize: 12,
@@ -2551,17 +2578,26 @@ class CommercialMapPage extends StatelessWidget {
       final isSubClient = controller.registrationType.value == 'sub_client';
 
       if (isSubClient) {
+        // Starred because the sub-client endpoint requires all three:
+        // "Le nom est obligatoire", "Le prénom est obligatoire",
+        // "Le téléphone est obligatoire".
+        //
+        // A prospect is not held to that. It is registered from the street
+        // with whatever the commercial managed to gather, so every field is
+        // optional and empty ones are simply left out of the payload.
+        final required = controller.isProspectFormMode.value ? '' : ' *';
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _formSectionTitle('Identité', controller.activeClientColor),
-            // Starred because the sub-client endpoint requires all three:
-            // "Le nom est obligatoire", "Le prénom est obligatoire",
-            // "Le téléphone est obligatoire".
             _formFieldPair(
-              _formField(label: 'Nom *', controller: controller.nomController),
               _formField(
-                label: 'Prénom *',
+                label: 'Nom$required',
+                controller: controller.nomController,
+              ),
+              _formField(
+                label: 'Prénom$required',
                 controller: controller.prenomController,
               ),
             ),
@@ -2621,8 +2657,11 @@ class CommercialMapPage extends StatelessWidget {
         // The sub-client endpoint rejects a missing telephone outright
         // ("Le téléphone est obligatoire"), so calling it optional here only
         // sets the commercial up to be refused. It stays optional for B2B,
-        // where the backend does treat it that way.
-        label: isSubClient ? 'Téléphone *' : _tr('phoneOptional'),
+        // where the backend does treat it that way, and for a prospect, which
+        // is registered with whatever the commercial could get.
+        label: isSubClient && !controller.isProspectFormMode.value
+            ? 'Téléphone *'
+            : _tr('phoneOptional'),
         controller: controller.telephoneController,
         keyboardType: TextInputType.phone,
       );
@@ -2995,7 +3034,12 @@ class CommercialMapPage extends StatelessWidget {
             flex: 3,
             child: Obx(
               () => ElevatedButton(
-                onPressed: controller.isCreatingClient.value
+                // Nothing to submit while the form is still waiting to be told
+                // which record the tapped point belongs to. A prospect's form
+                // never waits, so it stays submittable.
+                onPressed:
+                    controller.isCreatingClient.value ||
+                        controller.isFormLockedForSelection
                     ? null
                     : controller.submitClientForm,
                 style: ElevatedButton.styleFrom(
@@ -3004,7 +3048,12 @@ class CommercialMapPage extends StatelessWidget {
                   backgroundColor: controller.activeClientColor,
                   disabledBackgroundColor: controller.activeClientColor
                       .withOpacity(0.5),
-                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  // Horizontal padding kept small: the label shrinks to fit
+                  // rather than being cut off on a narrow phone.
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 15,
+                    horizontal: 10,
+                  ),
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -3019,19 +3068,20 @@ class CommercialMapPage extends StatelessWidget {
                           strokeWidth: 2,
                         ),
                       )
-                    : Text(
-                        // This form edits the whole record, not just where it
-                        // sits, so the button says so.
-                        controller.selectedClientForUpdate.value != null
-                            ? 'Enregistrer les modifications'
-                            : 'Créer ${ClientPalette.label(controller.activeClientKind).toLowerCase()}',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          controller.selectedClientForUpdate.value != null
+                              ? 'Enregistrer'
+                              : 'Créer ${ClientPalette.label(controller.activeClientKind).toLowerCase()}',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                          maxLines: 1,
+                          softWrap: false,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
               ),
             ),
@@ -3174,6 +3224,19 @@ class CommercialMapPage extends StatelessWidget {
   }
 
   // --- Form building blocks --------------------------------------------------
+
+  /// Shown at the top of the form when it was opened from a point on the map:
+  /// the commercial's existing records of that kind, so the point can be
+  /// attached to one of them instead of a near-duplicate being created.
+  Widget _buildFormClientPickerSection(CommercialMapController controller) {
+    return _FormClientPicker(
+      controller: controller,
+      kind: controller.activeClientKind,
+      target: controller.pendingRecordLocation.value,
+      records: controller.selectableExistingRecords,
+      locked: controller.isFormLockedForSelection,
+    );
+  }
 
   Widget _formSectionTitle(String text, [Color? color]) {
     return Padding(
@@ -4811,6 +4874,343 @@ class _AddClientSpeedDialState extends State<_AddClientSpeedDial>
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Existing-record picker, inside the form
+// ---------------------------------------------------------------------------
+
+/// The list the form opens on when it was started from a tap on the map.
+///
+/// Picking a row prefills the whole form from that record and moves it to the
+/// tapped point. For a client or a sub-client the form below is locked until
+/// then, and the escape hatch opens it blank instead. A prospect's form is
+/// already live, so the list is only an offer to complete one and can simply
+/// be dismissed.
+class _FormClientPicker extends StatefulWidget {
+  const _FormClientPicker({
+    required this.controller,
+    required this.kind,
+    required this.target,
+    required this.records,
+    required this.locked,
+  });
+
+  final CommercialMapController controller;
+
+  /// What the form is creating, which decides the wording and the list.
+  final ClientKind kind;
+
+  /// The point on the map this choice is about. Passed in rather than read
+  /// here: this widget builds outside the form's observer scope.
+  final LatLng? target;
+
+  /// The existing records of this kind, already filtered by the controller.
+  final List<Map<String, dynamic>> records;
+
+  /// Whether the form underneath is waiting on this choice.
+  final bool locked;
+
+  @override
+  State<_FormClientPicker> createState() => _FormClientPickerState();
+}
+
+class _FormClientPickerState extends State<_FormClientPicker> {
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> get _visible {
+    final all = widget.records;
+    final query = _query.trim().toLowerCase();
+    if (query.isEmpty) return all;
+
+    return all.where((record) {
+      final name = widget.controller.getClientDisplayName(record).toLowerCase();
+      final code = (record['codeClient'] ?? '').toString().toLowerCase();
+      final phone = (record['telephone'] ?? '').toString().toLowerCase();
+      final agency = (record['nomAgence'] ?? '').toString().toLowerCase();
+      return name.contains(query) ||
+          code.contains(query) ||
+          phone.contains(query) ||
+          agency.contains(query);
+    }).toList();
+  }
+
+  String get _title {
+    switch (widget.kind) {
+      case ClientKind.b2b:
+        return 'Quel client se trouve ici ?';
+      case ClientKind.subClient:
+        return 'Quel sous-client se trouve ici ?';
+      case ClientKind.prospect:
+        return 'Compléter un prospect existant ?';
+    }
+  }
+
+  String get _emptyLabel {
+    switch (widget.kind) {
+      case ClientKind.b2b:
+        return 'Aucun client dans votre portefeuille pour le moment.';
+      case ClientKind.subClient:
+        return 'Aucun sous-client enregistré pour le moment.';
+      case ClientKind.prospect:
+        return 'Aucun prospect enregistré pour le moment.';
+    }
+  }
+
+  String get _newRecordLabel {
+    switch (widget.kind) {
+      case ClientKind.b2b:
+        return "Ce n'est pas un client existant — en créer un nouveau";
+      case ClientKind.subClient:
+        return "Ce n'est pas un sous-client existant — en créer un nouveau";
+      case ClientKind.prospect:
+        return 'Nouveau prospect — masquer la liste';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final color = ClientPalette.forKind(widget.kind);
+    final target = widget.target;
+
+    // A prospect form is never blocked, so the list explains itself as an
+    // offer rather than as a step that has to be got through.
+    final subtitle = widget.kind == ClientKind.prospect
+        ? 'Choisissez un prospect pour reprendre ses informations, ou '
+              'remplissez simplement le formulaire ci-dessous : aucun champ '
+              "n'est obligatoire."
+        : (target == null
+              ? 'Choisissez un enregistrement : le formulaire se remplit avec '
+                    'ses informations.'
+              : 'Choisissez un enregistrement : le formulaire se remplit avec '
+                    'ses informations et sa position devient '
+                    '${target.latitude.toStringAsFixed(5)}, '
+                    '${target.longitude.toStringAsFixed(5)}.');
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withOpacity(0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.checklist_rtl, size: 18, color: color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ),
+              // Only offered where the form works without an answer.
+              if (!widget.locked)
+                InkWell(
+                  onTap: controller.startNewRecordAtPendingLocation,
+                  borderRadius: BorderRadius.circular(20),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(Icons.close, size: 18, color: Colors.black45),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: const TextStyle(fontSize: 11.5, color: Colors.black54),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _searchController,
+            onChanged: (value) => setState(() => _query = value),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'Rechercher (nom, code, téléphone)',
+              hintStyle: const TextStyle(fontSize: 13),
+              prefixIcon: const Icon(Icons.search, size: 19),
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0x22000000)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0x22000000)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: color, width: 1.4),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // The list is capped and scrolls inside the form, so the sections
+          // underneath stay reachable however many records there are.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 240),
+            child: Obx(() {
+              final loading = widget.kind == ClientKind.b2b
+                  ? controller.isLoadingMyClients.value
+                  : controller.isLoadingSubClients.value;
+
+              if (loading && widget.records.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+
+              final records = _visible;
+              if (records.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Text(
+                    widget.records.isEmpty
+                        ? _emptyLabel
+                        : 'Aucun résultat pour cette recherche.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Colors.black54,
+                    ),
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                itemCount: records.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (_, index) =>
+                    _buildRow(controller, records[index], color),
+              );
+            }),
+          ),
+
+          const SizedBox(height: 12),
+          TextButton.icon(
+            onPressed: controller.startNewRecordAtPendingLocation,
+            icon: Icon(ClientPalette.icon(widget.kind), size: 18),
+            style: TextButton.styleFrom(foregroundColor: color),
+            label: Text(
+              _newRecordLabel,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRow(
+    CommercialMapController controller,
+    Map<String, dynamic> record,
+    Color color,
+  ) {
+    final name = controller.getClientDisplayName(record);
+    final code = (record['codeClient'] ?? '').toString();
+    final phone = (record['telephone'] ?? '').toString();
+
+    final details = [
+      if (code.isNotEmpty) code,
+      if (phone.isNotEmpty) phone,
+    ].join(' · ');
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: () => controller.applyPickedExistingRecord(record),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0x14000000)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  ClientPalette.icon(widget.kind),
+                  size: 17,
+                  color: color,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      name.isEmpty ? '-' : name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (details.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        details,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, size: 20, color: Colors.black38),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 
 // ---------------------------------------------------------------------------
 // Parent clients picker

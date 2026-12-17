@@ -152,6 +152,41 @@ class TrackingService {
     );
   }
 
+  /// Starts sharing for the commercial who is signed in, asking nothing.
+  ///
+  /// The service's life belongs to the session, not to one screen. It used to
+  /// be started only from the tour page, so a commercial who never opened that
+  /// page was never locatable — which is the opposite of what a company phone
+  /// is for. This is called from the screen they land on after signing in, so
+  /// sharing is available from then on, app open or closed, and the plugin's
+  /// reboot receiver brings it back after the phone is restarted.
+  ///
+  /// Silent by design: it starts only when the location permission is already
+  /// granted. The permission is asked where the commercial expects to be asked
+  /// — the tour screen and the check-ins — not by a dialog ambushing them at
+  /// launch. Once granted, the next start picks it up.
+  Future<void> ensureRunningForSession() async {
+    init();
+    if (await FlutterForegroundTask.isRunningService) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final owner =
+        prefs.getString('connected_user_id') ?? prefs.getString('user_id') ?? '';
+    if (owner.isEmpty) return;
+
+    final permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      return;
+    }
+
+    try {
+      await start(ownerId: owner);
+    } catch (e) {
+      debugPrint('Tracking autostart failed: $e');
+    }
+  }
+
   /// Asks the service to check right away whether to share (e.g. after a check-in).
   void flushNow() {
     FlutterForegroundTask.sendDataToTask('tick');
