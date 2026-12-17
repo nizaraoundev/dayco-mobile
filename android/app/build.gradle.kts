@@ -7,23 +7,22 @@ plugins {
 
 android {
     namespace = "com.example.dayco_mobile"
+    // Resolves to 36 / 24 / 36 from Flutter 3.50.3's FlutterExtension. The
+    // flutter.*SdkVersion entries that used to sit in gradle.properties never
+    // fed into these: FlutterExtension hardcodes the values, so the properties
+    // were dead config and have been removed.
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
+        // AGP 9 requires Java 17; the previous Java 11 setting is no longer accepted.
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.dayco_mobile"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -36,6 +35,19 @@ android {
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
         }
+        debug {
+            // Keep debug builds as cheap as possible: no shrinking, no crunching.
+            isMinifyEnabled = false
+            isShrinkResources = false
+            isCrunchPngs = false
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        // Replaces the removed `kotlinOptions { jvmTarget = ... }` block.
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 
