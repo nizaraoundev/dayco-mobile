@@ -19,10 +19,12 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    // Minimums enforced by Flutter 3.47. AGP 8.11.1 needs Gradle >= 8.13 (the
-    // wrapper is on 8.14.3) and JDK 17+ (the build runs on JDK 19).
-    id("com.android.application") version "8.11.1" apply false
-    id("org.jetbrains.kotlin.android") version "2.2.20" apply false
+    // Versions required by Flutter 3.50.3. Its bundled Gradle plugin is compiled
+    // against the AGP 9 API, so AGP 8.11.1 failed at configuration time with
+    // "NoSuchMethodError: ApplicationExtension.getDefaultConfig()". AGP 9.3.1
+    // requires Gradle >= 9.3.1 (the wrapper is on 9.5.0) and JDK 17+.
+    id("com.android.application") version "9.3.1" apply false
+    id("org.jetbrains.kotlin.android") version "2.4.20" apply false
 }
 
 include(":app")
