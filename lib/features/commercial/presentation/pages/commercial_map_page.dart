@@ -12,6 +12,7 @@ import 'commercial_stock_page.dart';
 import 'reminders_page.dart';
 import '../widgets/brand_selection_widget.dart';
 import '../widgets/client_palette.dart';
+import '../widgets/map_bottom_action_bar.dart';
 import '../widgets/map_style.dart';
 import '../../data/models/models.dart';
 import '../../data/services/client_annotations_service.dart';
@@ -917,33 +918,19 @@ class CommercialMapPage extends StatelessWidget {
                       else if (controller.tappedLocation.value != null)
                         _buildCreateHereCard(controller)
                       else
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Flexible(
-                              child: _buildClientsPill(context, controller),
-                            ),
-                            const SizedBox(width: 10),
-                            // Flexible like the clients pill: with the speed
-                            // dial open its labels widen this row past a
-                            // 720 px screen, and a rigid pill here is what
-                            // made it overflow by 43 px instead of shrinking.
-                            Flexible(child: _buildStockPill()),
-                            const SizedBox(width: 10),
-                            // Bounded too, so its expanded labels ellipsize
-                            // instead of widening the row off-screen.
-                            Flexible(
-                              child: _AddClientSpeedDial(
-                              open: controller.isAddMenuOpen.value,
-                              onToggle: () => controller.isAddMenuOpen.toggle(),
-                              onSelect: (kind) {
-                                controller.isAddMenuOpen.value = false;
-                                controller.openClientFormForKind(kind);
-                              },
-                              ),
-                            ),
-                          ],
+                        MapBottomActionBar(
+                          clientsLabel: _tr('clientsList'),
+                          clientsCount: controller.myClients.length,
+                          onOpenClients: () =>
+                              _openClientsListSheet(context, controller),
+                          onOpenStock: () =>
+                              Get.to(() => const CommercialStockPage()),
+                          addMenuOpen: controller.isAddMenuOpen.value,
+                          onToggleAddMenu: controller.isAddMenuOpen.toggle,
+                          onSelectKind: (kind) {
+                            controller.isAddMenuOpen.value = false;
+                            controller.openClientFormForKind(kind);
+                          },
                         ),
                     ],
                   ),
@@ -1031,122 +1018,6 @@ class CommercialMapPage extends StatelessWidget {
                     size: 22,
                     color: active ? Colors.white : const Color(0xFF444C55),
                   ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Single entry point to the clients list, with a live count badge.
-  Widget _buildClientsPill(
-    BuildContext context,
-    CommercialMapController controller,
-  ) {
-    return Material(
-      color: ColorManager.primaryColor,
-      borderRadius: BorderRadius.circular(28),
-      elevation: 5,
-      shadowColor: ColorManager.primaryColor.withOpacity(0.4),
-      child: InkWell(
-        onTap: () => _openClientsListSheet(context, controller),
-        borderRadius: BorderRadius.circular(28),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.groups_outlined, color: Colors.white, size: 20),
-              const SizedBox(width: 10),
-              // Loose, so on a narrow phone the label gives way to the stock
-              // pill beside it instead of overflowing the row.
-              Flexible(
-                child: Text(
-                  _tr('clientsList'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              Obx(() {
-                if (controller.myClients.isEmpty)
-                  return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(left: 10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.22),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '${controller.myClients.length}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Shortcut to the stock page, beside the clients pill.
-  ///
-  /// Stock is the other thing a rep is asked for while standing in front of a
-  /// client, so it belongs on the map next to the clients list rather than
-  /// only behind the drawer. Kept white against the filled clients pill: the
-  /// clients list is still the primary action here, and the icon and violet
-  /// match the drawer entry so both read as the same destination.
-  Widget _buildStockPill() {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(28),
-      elevation: 5,
-      shadowColor: ColorManager.shadowColor,
-      child: InkWell(
-        onTap: () => Get.to(() => const CommercialStockPage()),
-        borderRadius: BorderRadius.circular(28),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.inventory_2_outlined,
-                color: Color(0xFF7C3AED),
-                size: 20,
-              ),
-              SizedBox(width: 8),
-              // Flexible so the pill can actually give ground when the row
-              // runs out of width; a rigid Text would keep its full size and
-              // push the row over the edge again.
-              Flexible(
-                child: Text(
-                  'Stock',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                  style: TextStyle(
-                    color: Color(0xFF3A2B5C),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),
@@ -4704,196 +4575,6 @@ class _ClientDetailsBody extends StatelessWidget {
         foregroundColor: primary ? Colors.white : const Color(0xFF444C55),
         padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Add-client speed dial
-// ---------------------------------------------------------------------------
-
-/// The one way to start a new record, sitting next to the clients list.
-///
-/// The kind is picked before the form opens rather than inside it, so the
-/// colour, the fields and the eventual map pin are settled from the first tap.
-class _AddClientSpeedDial extends StatefulWidget {
-  const _AddClientSpeedDial({
-    required this.open,
-    required this.onToggle,
-    required this.onSelect,
-  });
-
-  final bool open;
-  final VoidCallback onToggle;
-  final ValueChanged<ClientKind> onSelect;
-
-  @override
-  State<_AddClientSpeedDial> createState() => _AddClientSpeedDialState();
-}
-
-class _AddClientSpeedDialState extends State<_AddClientSpeedDial>
-    with SingleTickerProviderStateMixin {
-  // Bottom-up: the first entry sits closest to the button.
-  static const List<ClientKind> _kinds = [
-    ClientKind.prospect,
-    ClientKind.subClient,
-    ClientKind.b2b,
-  ];
-
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 280),
-    reverseDuration: const Duration(milliseconds: 200),
-    value: widget.open ? 1 : 0,
-  );
-
-  @override
-  void didUpdateWidget(_AddClientSpeedDial oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.open != oldWidget.open) {
-      widget.open ? _controller.forward() : _controller.reverse();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            // Fully closed: take no space at all, so the collapsed dial never
-            // swallows taps meant for the map.
-            if (_controller.value == 0) return const SizedBox.shrink();
-
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = _kinds.length - 1; i >= 0; i--)
-                  _buildOption(_kinds[i], i),
-                const SizedBox(height: 12),
-              ],
-            );
-          },
-        ),
-        _buildMainButton(),
-      ],
-    );
-  }
-
-  Widget _buildOption(ClientKind kind, int index) {
-    // Staggered so the entries unfurl outward from the button.
-    final start = 0.08 * index;
-    final animation = CurvedAnimation(
-      parent: _controller,
-      curve: Interval(start, (start + 0.7).clamp(0.0, 1.0)),
-    );
-    final value = animation.value;
-    final color = ClientPalette.forKind(kind);
-
-    return Opacity(
-      opacity: value.clamp(0.0, 1.0),
-      child: Transform.translate(
-        offset: Offset(0, (1 - value) * 18),
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Material(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                elevation: 3,
-                shadowColor: ColorManager.shadowColor,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  // Capped: these labels sit in the same row as the clients
-                  // and stock pills, so an unbounded one widens that row and
-                  // overflows the screen while the dial is open.
-                  child: Text(
-                    ClientPalette.label(kind),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    softWrap: false,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Material(
-                color: Colors.transparent,
-                shape: const CircleBorder(),
-                elevation: 5,
-                shadowColor: color.withOpacity(0.5),
-                child: Ink(
-                  decoration: BoxDecoration(
-                    gradient: ClientPalette.gradient(color),
-                    shape: BoxShape.circle,
-                  ),
-                  child: InkWell(
-                    onTap: () => widget.onSelect(kind),
-                    customBorder: const CircleBorder(),
-                    child: SizedBox(
-                      width: 46,
-                      height: 46,
-                      child: Icon(
-                        ClientPalette.icon(kind),
-                        color: Colors.white,
-                        size: 21,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMainButton() {
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      elevation: 6,
-      shadowColor: ColorManager.primaryColor.withOpacity(0.5),
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: ClientPalette.gradient(ColorManager.primaryColor),
-          shape: BoxShape.circle,
-        ),
-        child: InkWell(
-          onTap: widget.onToggle,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 54,
-            height: 54,
-            child: RotationTransition(
-              // 45 degrees turns the plus into a close.
-              turns: Tween<double>(begin: 0, end: 0.125).animate(_controller),
-              child: const Icon(Icons.add, color: Colors.white, size: 28),
-            ),
-          ),
-        ),
       ),
     );
   }
