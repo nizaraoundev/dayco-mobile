@@ -925,15 +925,23 @@ class CommercialMapPage extends StatelessWidget {
                               child: _buildClientsPill(context, controller),
                             ),
                             const SizedBox(width: 10),
-                            _buildStockPill(),
+                            // Flexible like the clients pill: with the speed
+                            // dial open its labels widen this row past a
+                            // 720 px screen, and a rigid pill here is what
+                            // made it overflow by 43 px instead of shrinking.
+                            Flexible(child: _buildStockPill()),
                             const SizedBox(width: 10),
-                            _AddClientSpeedDial(
+                            // Bounded too, so its expanded labels ellipsize
+                            // instead of widening the row off-screen.
+                            Flexible(
+                              child: _AddClientSpeedDial(
                               open: controller.isAddMenuOpen.value,
                               onToggle: () => controller.isAddMenuOpen.toggle(),
                               onSelect: (kind) {
                                 controller.isAddMenuOpen.value = false;
                                 controller.openClientFormForKind(kind);
                               },
+                              ),
                             ),
                           ],
                         ),
@@ -1122,12 +1130,20 @@ class CommercialMapPage extends StatelessWidget {
                 size: 20,
               ),
               SizedBox(width: 8),
-              Text(
-                'Stock',
-                style: TextStyle(
-                  color: Color(0xFF3A2B5C),
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
+              // Flexible so the pill can actually give ground when the row
+              // runs out of width; a rigid Text would keep its full size and
+              // push the row over the edge again.
+              Flexible(
+                child: Text(
+                  'Stock',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  softWrap: false,
+                  style: TextStyle(
+                    color: Color(0xFF3A2B5C),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
                 ),
               ),
             ],
@@ -4794,7 +4810,8 @@ class _AddClientSpeedDialState extends State<_AddClientSpeedDial>
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Material(
+              Flexible(
+                child: Material(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(10),
                 elevation: 3,
@@ -4804,13 +4821,20 @@ class _AddClientSpeedDialState extends State<_AddClientSpeedDial>
                     horizontal: 12,
                     vertical: 7,
                   ),
+                  // Capped: these labels sit in the same row as the clients
+                  // and stock pills, so an unbounded one widens that row and
+                  // overflows the screen while the dial is open.
                   child: Text(
                     ClientPalette.label(kind),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: false,
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                ),
                 ),
               ),
               const SizedBox(width: 10),
