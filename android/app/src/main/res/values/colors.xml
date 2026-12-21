@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Colours of the native splash window. They are deliberately duplicated
+        from lib/core/theme/app_theme.dart rather than read from it: the splash
+        is drawn by the OS before any Dart code exists, so Flutter's palette is
+        not reachable yet. Keep them in step with ColorManager.
+    -->
+
+    <!-- ColorManager.backgroundColor -->
+    <color name="splash_background">#FEFEFE</color>
+
+    <!-- The mark's own blue, straight out of assets/images/logo.svg (.st0/.st1).
+         It reads on both the light and the dark splash background, so there is
+         no values-night override for it. -->
+    <color name="splash_logo_tint">#368AB1</color>
+</resources>

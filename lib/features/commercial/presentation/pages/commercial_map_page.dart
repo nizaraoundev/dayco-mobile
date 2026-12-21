@@ -256,17 +256,28 @@ class CommercialMapPage extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: ColorManager.lightGrey2),
       ),
+      // The chip only ever gets as wide as the column it sits in, whatever
+      // the device: a long email or matricule wraps onto a second line
+      // inside the chip instead of overflowing the row.
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 13, color: Colors.black45),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 13, color: Colors.black45),
+          ),
           const SizedBox(width: 5),
-          Text(
-            '$label: ${_value(value)}',
-            style: const TextStyle(
-              fontSize: 11,
-              color: Colors.black45,
-              fontWeight: FontWeight.w500,
+          Flexible(
+            child: Text(
+              '$label: ${_value(value)}',
+              softWrap: true,
+              style: const TextStyle(
+                fontSize: 11,
+                height: 1.35,
+                color: Colors.black45,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -324,6 +335,11 @@ class CommercialMapPage extends StatelessWidget {
     );
   }
 
+  /// Sub-clients and prospects management sheet.
+  ///
+  /// Kept whole, but with no entry point at the moment: the drawer tile that
+  /// opened it was removed along with the "Nouveau client B2B" one.
+  // ignore: unused_element
   Future<void> _openSubClientsManagementSheet(
     CommercialMapController controller,
   ) async {
@@ -1139,12 +1155,12 @@ class CommercialMapPage extends StatelessWidget {
               children: [
                 Expanded(
                   child: _popupSecondaryAction(
-                    icon: Icons.map_outlined,
-                    label: 'Google Maps',
+                    icon: Icons.phone_outlined,
+                    label: 'Appeler',
                     color: color,
-                    onPressed: target == null
+                    onPressed: controller.phoneNumbersFor(client).isEmpty
                         ? null
-                        : () => controller.openInGoogleMaps(target),
+                        : () => _callClient(controller, client),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1220,6 +1236,153 @@ class CommercialMapPage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
         side: BorderSide(color: color.withOpacity(0.4)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
+  /// Calls the client: straight through when the record holds a single
+  /// number, otherwise after the user picks one from the list.
+  Future<void> _callClient(
+    CommercialMapController controller,
+    Map<String, dynamic> client,
+  ) async {
+    final numbers = controller.phoneNumbersFor(client);
+
+    if (numbers.isEmpty) {
+      Get.snackbar(
+        _tr('error'),
+        'Aucun numéro de téléphone pour ce client',
+        backgroundColor: ColorManager.warningColor,
+        colorText: Colors.white,
+      );
+      return;
+    }
+
+    if (numbers.length == 1) {
+      await controller.callPhoneNumber(numbers.first);
+      return;
+    }
+
+    await _openPhonePicker(controller, client, numbers);
+  }
+
+  /// Sheet listing every number on the record; tapping one dials it.
+  Future<void> _openPhonePicker(
+    CommercialMapController controller,
+    Map<String, dynamic> client,
+    List<String> numbers,
+  ) async {
+    final color = ClientPalette.forType(
+      _value(client['type']),
+      parentId: _firstParentId(client),
+    );
+    final name = controller.getClientDisplayName(client);
+
+    await Get.dialog(
+      Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: ConstrainedBox(
+          // Phone or tablet, the list keeps a comfortable reading width and
+          // scrolls rather than stretching or overflowing.
+          constraints: BoxConstraints(
+            maxWidth: 380,
+            maxHeight: Get.height * 0.6,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+                decoration: BoxDecoration(
+                  gradient: ClientPalette.gradient(color),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.phone, color: Colors.white, size: 19),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Choisir un numéro',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: Get.back,
+                      icon: const Icon(Icons.close, color: Colors.white),
+                      iconSize: 20,
+                      tooltip: 'Fermer',
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  itemCount: numbers.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 1, thickness: 1, indent: 16, endIndent: 16),
+                  itemBuilder: (_, index) {
+                    final number = numbers[index];
+                    return ListTile(
+                      onTap: () {
+                        Get.back();
+                        controller.callPhoneNumber(number);
+                      },
+                      leading: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: color.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(Icons.call, size: 18, color: color),
+                      ),
+                      title: Text(
+                        number,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1A1A2E),
+                        ),
+                      ),
+                      trailing: Icon(
+                        Icons.arrow_forward_ios,
+                        size: 13,
+                        color: color,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1795,28 +1958,6 @@ class CommercialMapPage extends StatelessWidget {
                     onTap: () {
                       Get.back();
                       Get.to(() => const TourneeTodayPage());
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  _drawerActionTile(
-                    icon: Icons.add_business_outlined,
-                    iconColor: const Color(0xFF16A34A),
-                    title: _tr('newClientB2B'),
-                    subtitle: _tr('createNewClient'),
-                    onTap: () {
-                      Get.back();
-                      controller.openClientForm();
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  _drawerActionTile(
-                    icon: Icons.person_add_alt_1_outlined,
-                    iconColor: ColorManager.primaryColor,
-                    title: _tr('subClientsProspects'),
-                    subtitle: _tr('manageSubClientsProspects'),
-                    onTap: () {
-                      Get.back();
-                      _openSubClientsManagementSheet(controller);
                     },
                   ),
                   const SizedBox(height: 10),
@@ -4022,18 +4163,25 @@ class _ClientsListSheetState extends State<_ClientsListSheet> {
           Obx(() {
             final all = controller.filteredMyClients;
             final located = all.where(_hasLocation).length;
-            return Row(
-              children: [
-                _filterChip(_ClientsFilter.all, 'Tous', all.length),
-                const SizedBox(width: 8),
-                _filterChip(_ClientsFilter.located, 'Localisés', located),
-                const SizedBox(width: 8),
-                _filterChip(
-                  _ClientsFilter.missing,
-                  'Sans position',
-                  all.length - located,
-                ),
-              ],
+            // The chips grow with their counts, so on narrow screens they
+            // scroll sideways instead of overflowing the row.
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const ClampingScrollPhysics(),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _filterChip(_ClientsFilter.all, 'Tous', all.length),
+                  const SizedBox(width: 8),
+                  _filterChip(_ClientsFilter.located, 'Localisés', located),
+                  const SizedBox(width: 8),
+                  _filterChip(
+                    _ClientsFilter.missing,
+                    'Sans position',
+                    all.length - located,
+                  ),
+                ],
+              ),
             );
           }),
         ],
@@ -4312,14 +4460,16 @@ class _ClientDetailsBody extends StatelessWidget {
                             color: Color(0xFF475569),
                           ),
                           const SizedBox(width: 7),
-                          Text(
-                            parents.isEmpty
-                                ? 'Prospect — aucun client parent'
-                                : 'Client(s) parent(s)',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF475569),
+                          Expanded(
+                            child: Text(
+                              parents.isEmpty
+                                  ? 'Prospect — aucun client parent'
+                                  : 'Client(s) parent(s)',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF475569),
+                              ),
                             ),
                           ),
                         ],
@@ -4541,12 +4691,18 @@ class _ClientDetailsBody extends StatelessWidget {
             '$label: ',
             style: const TextStyle(fontSize: 11, color: ColorManager.textSecondary),
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
+          // Narrow panels (phone portrait, split landscape) would otherwise
+          // push the date past the edge of the card.
+          Expanded(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
             ),
           ),
         ],

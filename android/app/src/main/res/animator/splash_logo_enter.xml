@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Entry motion of the mark on the native splash: it settles in from slightly
+    small, with an overshoot so it feels like it lands rather than just appears.
+    Kept to 420ms on purpose - the splash is dismissed the moment the Flutter
+    engine has a frame, and anything longer would start adding to launch time
+    instead of hiding inside it.
+-->
+<set xmlns:android="http://schemas.android.com/apk/res/android">
+    <objectAnimator
+        android:propertyName="scaleX"
+        android:valueFrom="0.78"
+        android:valueTo="1.0"
+        android:valueType="floatType"
+        android:duration="420"
+        android:interpolator="@android:interpolator/overshoot" />
+    <objectAnimator
+        android:propertyName="scaleY"
+        android:valueFrom="0.78"
+        android:valueTo="1.0"
+        android:valueType="floatType"
+        android:duration="420"
+        android:interpolator="@android:interpolator/overshoot" />
+</set>

@@ -178,6 +178,72 @@ class CommercialMapController extends GetxController {
     );
   }
 
+  /// Hands a client's number straight to the device dialer.
+  ///
+  /// Uses `tel:` so the call starts from the phone app the user already has
+  /// set up, which needs no CALL_PHONE permission.
+  Future<void> callPhoneNumber(String rawNumber) async {
+    // Everything but digits and a leading + confuses the dialer.
+    final cleaned = rawNumber.replaceAll(RegExp(r'[^\d+]'), '');
+    if (cleaned.isEmpty) return;
+
+    try {
+      final launched = await launchUrl(
+        Uri(scheme: 'tel', path: cleaned),
+        mode: LaunchMode.externalApplication,
+      );
+      if (launched) return;
+    } catch (_) {
+      // Falls through to the message below.
+    }
+
+    Get.snackbar(
+      _tr('error'),
+      "Impossible de lancer l'appel vers $rawNumber",
+      backgroundColor: ColorManager.errorColor,
+      colorText: Colors.white,
+    );
+  }
+
+  /// Every phone number held on a client record, in display order.
+  ///
+  /// The API keeps one `telephone` string, but commercials often type several
+  /// numbers into it ("71 123 456 / 98 765 432"), and some records carry a
+  /// second field, so each known key is split and de-duplicated here.
+  List<String> phoneNumbersFor(Map<String, dynamic> client) {
+    const keys = [
+      'telephone',
+      'telephone2',
+      'telephoneSecondaire',
+      'mobile',
+      'gsm',
+      'phone',
+      'whatsapp',
+    ];
+
+    final numbers = <String>[];
+    final seen = <String>{};
+
+    for (final key in keys) {
+      final raw = _safeString(client[key]);
+      if (raw.isEmpty) continue;
+
+      for (final part in raw.split(RegExp(r'[\/,;|\n]+|\s+ou\s+'))) {
+        final number = part.trim();
+        if (number.isEmpty) continue;
+
+        // Six digits is the shortest real number here; anything less is a
+        // leftover label or separator.
+        final digits = number.replaceAll(RegExp(r'\D'), '');
+        if (digits.length < 6) continue;
+
+        if (seen.add(digits)) numbers.add(number);
+      }
+    }
+
+    return numbers;
+  }
+
   // ---------------------------------------------------------------------------
   // Notes and reminders
   //

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../features/auth/presentation/pages/login.dart';
 import '../features/auth/presentation/bindings/auth_binding.dart';
-import '../features/auth/data/services/auth_service.dart';
 
 // Commercial feature imports
 import '../features/commercial/presentation/pages/commercial_dashboard_page.dart';
@@ -20,13 +19,6 @@ class AppPages {
 
   // GetX routes for GetMaterialApp with enhanced transitions and curves
   static final routes = [
-    GetPage(
-      name: AppRoutes.splash,
-      page: () => const SplashPage(),
-      transition: Transition.fade,
-      transitionDuration: const Duration(milliseconds: 800),
-      curve: Curves.easeInOut,
-    ),
     GetPage(
       name: AppRoutes.onboarding,
       page: () => const OnboardingPage(),
@@ -210,54 +202,15 @@ class AppPages {
   ];
 }
 
-class SplashPage extends StatefulWidget {
-  const SplashPage({super.key});
-
-  @override
-  State<SplashPage> createState() => _SplashPageState();
-}
-
-class _SplashPageState extends State<SplashPage> {
-  final AuthService _authService = AuthService();
-
-  @override
-  void initState() {
-    super.initState();
-    _navigateFromSplash();
-  }
-
-  Future<void> _navigateFromSplash() async {
-    await Future.delayed(const Duration(milliseconds: 700));
-
-    final hasValidSession = await _authService.hasValidSession();
-
-    if (!mounted) {
-      return;
-    }
-
-    if (hasValidSession) {
-      Get.offAllNamed(AppRoutes.commercialMap);
-    } else {
-      Get.offAllNamed(AppRoutes.login);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: const [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            
-          ],
-        ),
-      ),
-    );
-  }
-}
+// SplashPage is gone on purpose. It used to be the app's initial route: a
+// spinner that slept 700ms, then checked the session, then handed over with an
+// 800ms fade - about 1.5s of Flutter-side waiting stacked on top of the native
+// launch window, which had already shown a blank screen for the whole engine
+// start. The session check now happens in `main()` before `runApp` (it is a
+// SharedPreferences read, so it costs a few milliseconds), the first route is
+// chosen from its result, and the native splash in
+// android/app/src/main/res/values/styles.xml covers startup with the animated
+// logo until the engine's first frame.
 
 class OnboardingPage extends StatelessWidget {
   const OnboardingPage({super.key});

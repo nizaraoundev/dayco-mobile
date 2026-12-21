@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ColorManager.darkBackgroundColor, so the splash hands over to the dark
+         theme's scaffold without a flash of white. -->
+    <color name="splash_background">#0D141A</color>
+</resources>

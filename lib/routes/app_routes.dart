@@ -11,7 +11,11 @@ class AppRoutes {
   }
 
   // Auth Routes
-  static const String splash = '/splash';
+  //
+  // There is no '/splash' route any more. The splash is the native Android
+  // launch window (android/app/src/main/res/values/styles.xml), and `main()`
+  // resolves the real first route before `runApp`, so Flutter never paints an
+  // interstitial of its own.
   static const String onboarding = '/onboarding';
   static const String login = '/login';
   static const String driverRegistration = '/driver-registration';

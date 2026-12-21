@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Fade of the whole mark. This targets the <vector> root by name, which is the
+    only element in a VectorDrawable that carries an animatable alpha - groups
+    do not have one, and fading 17 paths individually would mean 17 targets.
+-->
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:propertyName="alpha"
+    android:valueFrom="0.0"
+    android:valueTo="1.0"
+    android:valueType="floatType"
+    android:duration="260"
+    android:interpolator="@android:interpolator/decelerate_quad" />

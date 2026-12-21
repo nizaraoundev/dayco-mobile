@@ -1,11 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is off -->
-    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <!-- Show a splash screen on the activity. Automatically removed when
-             the Flutter engine draws its first frame -->
-        <item name="android:windowBackground">@drawable/launch_background</item>
+    <!--
+        The launch window. It is a androidx.core:core-splashscreen theme rather
+        than a bare windowBackground, which is what lets the DAYCO mark animate:
+        a plain windowBackground drawable is never given an animation pass, so
+        an AnimatedVectorDrawable sitting in one would only ever show its first
+        frame. The library also back-ports the Android 12 splash to API 24,
+        so day and night behave the same across versions.
+
+        There is no Flutter splash route behind this one. MainActivity keeps
+        this window up until the engine reports its first frame and then
+        cross-fades straight into it - see MainActivity.kt.
+    -->
+    <style name="LaunchTheme" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <!-- Tells the platform how long the icon animation runs so it does not
+             cut it off early. Must match splash_logo_enter.xml. -->
+        <item name="windowSplashScreenAnimationDuration">420</item>
+        <item name="postSplashScreenTheme">@style/NormalTheme</item>
     </style>
+
     <!-- Theme applied to the Android Window as soon as the process has started.
          This theme determines the color of the Android Window while your
          Flutter UI initializes, as well as behind your Flutter UI while its
@@ -13,6 +28,6 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <item name="android:windowBackground">@color/splash_background</item>
     </style>
 </resources>

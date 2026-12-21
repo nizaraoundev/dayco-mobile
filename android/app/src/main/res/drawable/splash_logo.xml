@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The animated splash icon. On API 31+ the platform plays this itself as soon
+    as the launch window appears; MainActivity holds the splash until Flutter's
+    first frame, so the animation gets to run inside startup time rather than
+    on top of it.
+-->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/dayco_logo">
+    <target
+        android:name="logo"
+        android:animation="@animator/splash_logo_enter" />
+    <target
+        android:name="dayco"
+        android:animation="@animator/splash_logo_fade" />
+</animated-vector>
