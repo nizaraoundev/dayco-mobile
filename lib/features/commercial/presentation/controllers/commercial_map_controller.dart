@@ -562,8 +562,12 @@ class CommercialMapController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _attachDraftListeners();
-    _restoreDraft();
+    // The map opens on the map, never on a form. An earlier build saved the
+    // half-typed form to a draft and restored it here, so the app came back
+    // with a client form over the map — and without the "which record is
+    // this?" list, since that state was never part of the draft. The draft is
+    // gone; this only clears what old installs still have on disk.
+    unawaited(_discardLegacyFormDraft());
     unawaited(_loadRegisteredPins().then((_) => _dropGhostLocalPins()));
     _loadSubmittedRecords();
     _loadConnectedProfile();
@@ -834,7 +838,6 @@ class CommercialMapController extends GetxController {
     if (updateSelectionIfEmpty && selectedLocation.value == null) {
       selectedLocation.value = LatLng(position.latitude, position.longitude);
       await _refreshMarkers();
-      await _saveDraft();
     }
   }
 
@@ -1227,7 +1230,7 @@ class CommercialMapController extends GetxController {
 
       _reportSaved(message: 'Sous-client/Prospect mis à jour avec succès');
 
-      _clearDraftAndFormAfterSave();
+      _clearFormAfterSave();
       closeClientForm();
     } catch (e) {
       Get.snackbar(
@@ -1282,7 +1285,6 @@ class CommercialMapController extends GetxController {
 
   @override
   void onClose() {
-    _saveDraft();
     codeClientController.dispose();
     raisonSocialeController.dispose();
     matriculeFiscalController.dispose();
@@ -1294,24 +1296,6 @@ class CommercialMapController extends GetxController {
     nomAgenceController.dispose();
     mapController?.dispose();
     super.onClose();
-  }
-
-  void _attachDraftListeners() {
-    final controllers = [
-      codeClientController,
-      raisonSocialeController,
-      matriculeFiscalController,
-      telephoneController,
-      emailController,
-      parentClientIdController,
-      nomController,
-      prenomController,
-      nomAgenceController,
-    ];
-
-    for (final controller in controllers) {
-      controller.addListener(_saveDraft);
-    }
   }
 
   // Get current location
@@ -1416,7 +1400,6 @@ class CommercialMapController extends GetxController {
 
     selectedLocation.value = location;
     pendingRecordLocation.value = location;
-    awaitingExistingRecordSelection.value = true;
     tappedLocation.value = null;
 
     // The list the picker shows has to be there to be picked from.
@@ -1469,7 +1452,6 @@ class CommercialMapController extends GetxController {
     pendingRecordLocation.value = null;
 
     await _refreshMarkers();
-    _saveDraft();
   }
 
   /// The point is not one of the listed records after all: the list goes away
@@ -1485,7 +1467,6 @@ class CommercialMapController extends GetxController {
     pendingRecordLocation.value = null;
 
     unawaited(_refreshMarkers());
-    _saveDraft();
   }
 
   // ---------------------------------------------------------------------------
@@ -1558,7 +1539,6 @@ class CommercialMapController extends GetxController {
     _locationBeforePicking = null;
 
     unawaited(_refreshMarkers());
-    _saveDraft();
   }
 
   void cancelLocationPicking() {
@@ -1572,9 +1552,6 @@ class CommercialMapController extends GetxController {
   }
 
   Future<void> pickLocationFromMap() => startLocationPicking();
-
-  // Open client form
-  void openClientForm() => openClientFormForKind(ClientKind.b2b);
 
   /// Opens the form for one of the three kinds of record, on its list.
   ///
@@ -1592,15 +1569,19 @@ class CommercialMapController extends GetxController {
     // No location to carry: opened from a button rather than from a point, so
     // the chosen record keeps the position it already has.
     pendingRecordLocation.value = null;
-    awaitingExistingRecordSelection.value = true;
 
     if (kind != ClientKind.b2b) {
       unawaited(loadAllSubClientsAndProspectsForCommercial());
     }
   }
 
-  /// The form itself, cleared and set to [kind], with no list over it.
+  /// The form itself, cleared and set to [kind], always on its list.
+  ///
+  /// The list is raised here rather than by each caller: a blank creation form
+  /// with no "which record is this?" list over it was the old behaviour, and
+  /// there is no longer a way to ask for one.
   void _openBlankFormForKind(ClientKind kind) {
+    awaitingExistingRecordSelection.value = true;
     _clearForm();
     selectedClientForUpdate.value = null;
     selectedLocation.value = null;
@@ -1688,7 +1669,6 @@ class CommercialMapController extends GetxController {
     final nextLocation = LatLng(position.latitude, position.longitude);
     selectedLocation.value = nextLocation;
     await _refreshMarkers();
-    await _saveDraft();
 
     if (mapController != null) {
       await mapController!.animateCamera(
@@ -1735,14 +1715,12 @@ class CommercialMapController extends GetxController {
     if (value == 'sub_client' && myClients.isEmpty) {
       unawaited(loadMyClients());
     }
-    _saveDraft();
   }
 
   void selectParentClient(String? parentClientId) {
     final selected = parentClientId?.trim() ?? '';
     selectedParentClientId.value = selected;
     parentClientIdController.text = selected;
-    _saveDraft();
   }
 
   void toggleParentClientSelection(String parentClientId) {
@@ -1757,7 +1735,6 @@ class CommercialMapController extends GetxController {
     }
     selectedParentClientIds.refresh();
     debugPrint('After: ${selectedParentClientIds.toList()}');
-    _saveDraft();
   }
 
   void addParentClient(String parentClientId) {
@@ -1766,7 +1743,6 @@ class CommercialMapController extends GetxController {
       selectedParentClientIds.add(id);
       // Load sub-clients for all selected parents
       unawaited(loadAllSubClientsForSelectedParents());
-      _saveDraft();
     }
   }
 
@@ -1775,7 +1751,6 @@ class CommercialMapController extends GetxController {
     selectedParentClientIds.remove(id);
     // Reload sub-clients for remaining parents
     unawaited(loadAllSubClientsForSelectedParents());
-    _saveDraft();
   }
 
   bool isParentClientSelected(String parentClientId) {
@@ -1798,7 +1773,6 @@ class CommercialMapController extends GetxController {
 
   void setAccessB2B(bool enabled) {
     accessB2B.value = enabled;
-    _saveDraft();
   }
 
   void toggleBrand(CarBrand brand) {
@@ -1807,7 +1781,6 @@ class CommercialMapController extends GetxController {
     } else {
       selectedBrands.add(brand);
     }
-    _saveDraft();
   }
 
   Future<void> pickImageFromCamera() async {
@@ -1822,7 +1795,6 @@ class CommercialMapController extends GetxController {
     selectedImageBase64.value = '';
     selectedImageBytes.value = null;
     unawaited(_refreshMarkers());
-    _saveDraft();
   }
 
   Future<void> _pickImage(ImageSource source) async {
@@ -1842,7 +1814,6 @@ class CommercialMapController extends GetxController {
       selectedImageBytes.value = bytes;
       selectedImageBase64.value = base64Encode(bytes);
       unawaited(_refreshMarkers());
-      _saveDraft();
     } catch (e) {
       Get.snackbar(
         _tr('imageError'),
@@ -2057,7 +2028,7 @@ class CommercialMapController extends GetxController {
 
       _reportSaved(message: _tr('clientCreated'));
 
-      _clearDraftAndFormAfterSave();
+      _clearFormAfterSave();
       closeClientForm();
     } catch (e) {
       Get.snackbar(
@@ -2306,7 +2277,7 @@ class CommercialMapController extends GetxController {
 
       _reportSaved(message: _tr('clientCreated'));
 
-      _clearDraftAndFormAfterSave();
+      _clearFormAfterSave();
     } catch (e) {
       print('Error updating client: $e');
       Get.snackbar(
@@ -2993,96 +2964,14 @@ class CommercialMapController extends GetxController {
     return frame.image;
   }
 
-  Future<void> _saveDraft() async {
+  /// Clears the client-form draft an earlier build left in storage.
+  ///
+  /// The form is no longer persisted: a half-typed client is not worth
+  /// reopening a form over the map for, which is what the draft did on every
+  /// launch. Old installs still hold the entry, so it is dropped once here.
+  Future<void> _discardLegacyFormDraft() async {
     final prefs = await SharedPreferences.getInstance();
-    final draft = <String, dynamic>{
-      'registrationType': registrationType.value,
-      'accessB2B': accessB2B.value,
-      'codeClient': codeClientController.text,
-      'raisonSociale': raisonSocialeController.text,
-      'matriculeFiscal': matriculeFiscalController.text,
-      'telephone': telephoneController.text,
-      'email': emailController.text,
-      'parentClientId': parentClientIdController.text,
-      'parentClientIds': selectedParentClientIds.toList(), // Multiple parents
-      'nom': nomController.text,
-      'prenom': prenomController.text,
-      'nomAgence': nomAgenceController.text,
-      'imageBase64': selectedImageBase64.value,
-      'showClientForm': showClientForm.value,
-      'latitude': selectedLocation.value?.latitude,
-      'longitude': selectedLocation.value?.longitude,
-      'selectedBrands': selectedBrands.map((b) => b.index).toList(),
-    };
-
-    await prefs.setString(_draftStorageKey, jsonEncode(draft));
-  }
-
-  Future<void> _restoreDraft() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_draftStorageKey);
-    if (raw == null || raw.isEmpty) {
-      return;
-    }
-
-    try {
-      final draft = jsonDecode(raw) as Map<String, dynamic>;
-      registrationType.value = _safeString(draft['registrationType']).isEmpty
-          ? 'b2b'
-          : _safeString(draft['registrationType']);
-      accessB2B.value = draft['accessB2B'] == true;
-
-      codeClientController.text = _safeString(draft['codeClient']);
-      raisonSocialeController.text = _safeString(draft['raisonSociale']);
-      matriculeFiscalController.text = _safeString(draft['matriculeFiscal']);
-      telephoneController.text = _safeString(draft['telephone']);
-      emailController.text = _safeString(draft['email']);
-      parentClientIdController.text = _safeString(draft['parentClientId']);
-      nomController.text = _safeString(draft['nom']);
-      prenomController.text = _safeString(draft['prenom']);
-      nomAgenceController.text = _safeString(draft['nomAgence']);
-
-      selectedImageBase64.value = _safeString(draft['imageBase64']);
-      if (selectedImageBase64.value.isNotEmpty) {
-        selectedImageBytes.value = base64Decode(selectedImageBase64.value);
-      }
-
-      final lat = draft['latitude'];
-      final lng = draft['longitude'];
-      if (lat is num && lng is num) {
-        selectedLocation.value = LatLng(lat.toDouble(), lng.toDouble());
-      }
-
-      // Restore selected brands
-      if (draft['selectedBrands'] is List) {
-        final brandIndices = List<int>.from(draft['selectedBrands']);
-        selectedBrands.assignAll(
-          brandIndices
-              .where((i) => i >= 0 && i < CarBrand.values.length)
-              .map((i) => CarBrand.values[i]),
-        );
-      }
-
-      showClientForm.value = draft['showClientForm'] == true;
-
-      // Restore multiple parent client IDs
-      if (draft['parentClientIds'] is List) {
-        selectedParentClientIds.assignAll(
-          List<String>.from(draft['parentClientIds']),
-        );
-      } else {
-        final restoredParentClientId = _safeString(draft['parentClientId']);
-        if (restoredParentClientId.isNotEmpty) {
-          selectedParentClientIds.add(restoredParentClientId);
-        }
-      }
-
-      selectedParentClientId.value = selectedParentClientIds.firstOrNull ?? '';
-      parentClientIdController.text = selectedParentClientId.value;
-      _refreshMarkers();
-    } catch (_) {
-      // Ignore malformed draft
-    }
+    await prefs.remove(_draftStorageKey);
   }
 
   Future<void> _loadRegisteredPins() async {
@@ -3157,10 +3046,8 @@ class CommercialMapController extends GetxController {
     );
   }
 
-  Future<void> _clearDraftAndFormAfterSave() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_draftStorageKey);
-
+  /// Empties the form and closes it once a record has been saved.
+  Future<void> _clearFormAfterSave() async {
     _clearForm();
     selectedLocation.value = null;
     showClientForm.value = false;
